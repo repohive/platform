@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AuthGuard, useAuth } from "@/lib/auth";
 import { BrandMark } from "@/components/BrandMark";
+import { SetupStatusNav } from "@/components/SetupStatusNav";
 import {
   EntitlementsProvider,
   KillSwitchBanner,
@@ -96,6 +97,8 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
         </nav>
 
         <KillSwitchSidebarControl />
+
+        <SetupStatusNav />
 
         <div className="p-4 border-t border-[#ddd8cc] flex items-center justify-between gap-3">
           <div className="min-w-0">

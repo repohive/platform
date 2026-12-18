@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   fetchWorkspaceSettings,
+  notifySetupUpdated,
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
@@ -16,9 +18,18 @@ import { triggerHaptic } from "@/lib/mobile-bridge";
 
 type TabId = "account" | "github" | "llm" | "runtime" | "danger";
 
-export default function WorkspaceSettingsPage() {
+function parseTabParam(raw: string | null): TabId | null {
+  if (raw === "github" || raw === "llm" || raw === "runtime" || raw === "account" || raw === "danger") {
+    return raw;
+  }
+  if (raw === "providers") return "llm";
+  return null;
+}
+
+function WorkspaceSettingsContent() {
+  const searchParams = useSearchParams();
   const { session, logout } = useAuth();
-  const [tab, setTab] = useState<TabId>("account");
+  const [tab, setTab] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
   const [ws, setWs] = useState<WorkspaceSettingsDTO | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +52,11 @@ export default function WorkspaceSettingsPage() {
   // Runtime
   const [driver, setDriver] = useState<"docker" | "ecs" | "e2b" | "local">("docker");
   const [concurrency, setConcurrency] = useState(4);
+
+  useEffect(() => {
+    const next = parseTabParam(searchParams.get("tab"));
+    if (next) setTab(next);
+  }, [searchParams]);
 
   useEffect(() => {
     void fetchWorkspaceSettings()
@@ -71,6 +87,7 @@ export default function WorkspaceSettingsPage() {
       setWs(updated);
       setPem("");
       setWebhookSecret("");
+      notifySetupUpdated();
       setNotice("GitHub App settings encrypted and saved.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update GitHub settings");
@@ -94,6 +111,7 @@ export default function WorkspaceSettingsPage() {
       setOpenaiKey("");
       setAnthropicKey("");
       setOpenrouterKey("");
+      notifySetupUpdated();
       setNotice("LLM settings and encrypted BYOK keys updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update LLM settings");
@@ -143,7 +161,7 @@ export default function WorkspaceSettingsPage() {
         <p className="font-mono text-xs text-[#52514c]">Workspace Settings</p>
         <h1 className="font-display text-4xl text-[#141413]">Configuration &amp; Secrets</h1>
         <p className="text-sm text-[#52514c]">
-          All secrets are encrypted with tenant-bound AES-GCM before storage and masked on read.
+          Workspace credentials (GitHub App & LLM API keys) are configured exclusively here in the UI — never via server .env files — and stored with tenant-bound AES-GCM encryption.
         </p>
       </header>
 
@@ -433,5 +451,14 @@ export default function WorkspaceSettingsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+
+export default function WorkspaceSettingsPage() {
+  return (
+    <Suspense fallback={<div className="text-sm font-mono text-[#52514c]">Loading settings...</div>}>
+      <WorkspaceSettingsContent />
+    </Suspense>
   );
 }

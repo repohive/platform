@@ -16,6 +16,7 @@ import {
   fetchRepos,
   fetchSetupStatus,
   fetchWorkspaceSettings,
+  notifySetupUpdated,
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
@@ -97,7 +98,10 @@ export default function GuidedSetupPage() {
       fetchWorkspaceSettings().catch(() => null),
       fetchRepos(),
     ]);
-    if (st) setStatus(st);
+    if (st) {
+      setStatus(st);
+      notifySetupUpdated();
+    }
     if (ws) {
       setSettings(ws);
       setManualAppId(ws.github_app_id ?? "");

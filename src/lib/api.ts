@@ -72,6 +72,14 @@ export interface SetupStepDTO {
   detail: string;
 }
 
+export interface SetupItemDTO {
+  key: string;
+  label: string;
+  configured: boolean;
+  detail: string;
+  href: string;
+}
+
 export interface SetupStatusDTO {
   github_connected: boolean;
   github_app_slug?: string | null;
@@ -83,6 +91,15 @@ export interface SetupStatusDTO {
   self_dogfood_repo?: string | null;
   completed: boolean;
   steps: SetupStepDTO[];
+  items?: SetupItemDTO[];
+}
+
+export const SETUP_UPDATED_EVENT = "repohive:setup-updated";
+
+export function notifySetupUpdated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(SETUP_UPDATED_EVENT));
+  }
 }
 
 export interface AuthResponseDTO {
