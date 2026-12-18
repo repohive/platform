@@ -1,0 +1,257 @@
+{
+  "$ref": "#/definitions/RepoPolicy",
+  "definitions": {
+    "RepoPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "agents": {
+          "additionalProperties": {
+            "$ref": "#/definitions/AgentPolicy"
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/AgentName"
+          },
+          "title": "Agents",
+          "type": "object"
+        },
+        "maxDiffLines": {
+          "default": 1000,
+          "exclusiveMinimum": 0,
+          "title": "Maxdifflines",
+          "type": "integer"
+        },
+        "maxFilesChanged": {
+          "default": 15,
+          "exclusiveMinimum": 0,
+          "title": "Maxfileschanged",
+          "type": "integer"
+        },
+        "mentionPolicy": {
+          "default": "neutralize",
+          "enum": [
+            "neutralize",
+            "strip"
+          ],
+          "title": "Mentionpolicy",
+          "type": "string"
+        },
+        "modelOverrides": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "$ref": "#/definitions/AgentName"
+          },
+          "title": "Modeloverrides",
+          "type": "object"
+        },
+        "triggers": {
+          "$ref": "#/definitions/Triggers"
+        },
+        "verify": {
+          "$ref": "#/definitions/Verification"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "title": "RepoPolicy",
+      "type": "object"
+    },
+    "AgentPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow",
+          "type": "array"
+        },
+        "autoMerge": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AutoMergeRules"
+            },
+            {
+              "const": false,
+              "type": "boolean"
+            }
+          ],
+          "default": false,
+          "title": "Automerge"
+        },
+        "deny": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deny",
+          "type": "array"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "maxDiffLines": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Maxdifflines"
+        },
+        "maxFilesChanged": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Maxfileschanged"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "requireWriteApproval": {
+          "default": false,
+          "title": "Requirewriteapproval",
+          "type": "boolean"
+        }
+      },
+      "title": "AgentPolicy",
+      "type": "object"
+    },
+    "AutoMergeRules": {
+      "additionalProperties": false,
+      "properties": {
+        "authors": {
+          "default": "maintainers",
+          "enum": [
+            "maintainers",
+            "planned",
+            "maintainers_or_planned"
+          ],
+          "title": "Authors",
+          "type": "string"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        },
+        "requireChecks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Requirechecks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "title": "AutoMergeRules",
+      "type": "object"
+    },
+    "AgentName": {
+      "enum": [
+        "triage",
+        "fix",
+        "review",
+        "rebase",
+        "bump_deps",
+        "plan",
+        "build"
+      ],
+      "type": "string"
+    },
+    "Triggers": {
+      "additionalProperties": false,
+      "properties": {
+        "allowedActors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowedactors",
+          "type": "array"
+        },
+        "authorAssociations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authorassociations",
+          "type": "array"
+        },
+        "commands": {
+          "additionalProperties": {
+            "$ref": "#/definitions/AgentName"
+          },
+          "title": "Commands",
+          "type": "object"
+        },
+        "labels": {
+          "additionalProperties": {
+            "$ref": "#/definitions/AgentName"
+          },
+          "title": "Labels",
+          "type": "object"
+        }
+      },
+      "title": "Triggers",
+      "type": "object"
+    },
+    "Verification": {
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "setup": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Setup"
+        },
+        "timeoutSec": {
+          "default": 900,
+          "exclusiveMinimum": 0,
+          "title": "Timeoutsec",
+          "type": "integer"
+        }
+      },
+      "title": "Verification",
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,794 @@
+import type { components } from "./api-types";
+import {
+  DEMO_PLANS,
+  DEMO_PLANS_CATALOG,
+  DEMO_POLICY,
+  DEMO_REPOS,
+  DEMO_RUNS,
+  DEMO_STEPS,
+  DEMO_USAGE,
+  type AgentRun,
+  type Entitlements,
+  type Plan,
+  type PlanItem,
+  type RepoPolicy,
+  type Repository,
+  type RunStep,
+  type UsageView,
+} from "./demo-data";
+export type { Repository } from "./demo-data";
+
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "";
+
+const TOKEN_STORAGE_KEY = "repohive_access_token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export interface ApiResult<T> {
+  data: T;
+  demo: boolean;
+  error?: string;
+}
+
+export interface UserDTO {
+  id: string;
+  email: string;
+  name: string;
+  github_login?: string | null;
+  avatar_url?: string | null;
+  created_at: string;
+}
+
+export interface TenantDTO {
+  id: string;
+  slug: string;
+  mode: "cloud" | "self_hosted";
+  plan: "free" | "pro" | "team" | "enterprise";
+  created_at: string;
+}
+
+export interface SetupStepDTO {
+  key: string;
+  label: string;
+  done: boolean;
+  detail: string;
+}
+
+export interface SetupStatusDTO {
+  github_connected: boolean;
+  github_app_slug?: string | null;
+  llm_configured: boolean;
+  llm_mode: string;
+  repos_total: number;
+  repos_activated: number;
+  self_dogfood_active: boolean;
+  self_dogfood_repo?: string | null;
+  completed: boolean;
+  steps: SetupStepDTO[];
+}
+
+export interface AuthResponseDTO {
+  user: UserDTO;
+  tenant: TenantDTO;
+  role: string;
+  access_token?: string | null;
+  onboarding: SetupStatusDTO;
+}
+
+export interface WorkspaceSettingsDTO {
+  tenant_id: string;
+  github_app_id?: string | null;
+  github_app_slug?: string | null;
+  github_private_key_configured: boolean;
+  github_private_key_hint?: string | null;
+  github_webhook_secret_configured: boolean;
+  github_webhook_secret_hint?: string | null;
+  llm_mode: "managed" | "byok";
+  default_model: string;
+  fallback_models: string[];
+  openai_configured: boolean;
+  openai_key_hint?: string | null;
+  anthropic_configured: boolean;
+  anthropic_key_hint?: string | null;
+  openrouter_configured: boolean;
+  openrouter_key_hint?: string | null;
+  sandbox_driver: "docker" | "ecs" | "e2b" | "local";
+  max_concurrency: number;
+  self_dogfood_repo?: string | null;
+  updated_at?: string | null;
+}
+
+export interface GitHubManifestResponse {
+  action_url: string;
+  state: string;
+  manifest: Record<string, unknown>;
+  manifest_json: string;
+}
+
+export interface LlmTestResponse {
+  ok: boolean;
+  provider: string;
+  model: string;
+  latency_ms: number;
+  message: string;
+}
+
+export interface DeployBotsRequest {
+  agents: Array<"triage" | "fix" | "review" | "rebase" | "bump_deps" | "plan" | "build">;
+  stack_preset: "python-uv" | "node-pnpm" | "go" | "rust" | "custom";
+  verify_commands?: string[];
+  setup_command?: string | null;
+  allow_paths?: string[];
+  deny_paths?: string[];
+  auto_merge_enabled?: boolean;
+  auto_merge_paths?: string[];
+  self_dogfood?: boolean;
+  dry_run: boolean;
+}
+
+export interface DeployBotsResponse {
+  repo_id: string;
+  full_name: string;
+  dry_run: boolean;
+  status: string;
+  pr_url?: string | null;
+  branch: string;
+  self_dogfood: boolean;
+  policy: Record<string, unknown>;
+  environment: Record<string, unknown>;
+  files: Array<{ path: string; content: string }>;
+  message: string;
+}
+
+export interface ContactResponse {
+  id: string;
+  status: string;
+  created_at: string;
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getStoredToken() || process.env.NEXT_PUBLIC_API_TOKEN;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(init?.headers ? (init.headers as Record<string, string>) : {}),
+  };
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers,
+    credentials: "include",
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") message = body.detail;
+      else if (Array.isArray(body?.detail)) {
+        message = body.detail.map((d: { msg?: string }) => d.msg).join(", ");
+      }
+    } catch {
+      const text = await res.text().catch(() => "");
+      if (text) message = text;
+    }
+    const err = new Error(message) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+// --- Auth ---
+
+export async function authSignup(payload: {
+  email: string;
+  password: string;
+  name: string;
+  workspace_name?: string;
+}): Promise<AuthResponseDTO> {
+  const data = await requestJson<AuthResponseDTO>("/api/v1/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (data.access_token) setStoredToken(data.access_token);
+  return data;
+}
+
+export async function authLogin(payload: {
+  email: string;
+  password: string;
+}): Promise<AuthResponseDTO> {
+  const data = await requestJson<AuthResponseDTO>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  if (data.access_token) setStoredToken(data.access_token);
+  return data;
+}
+
+export async function authLogout(): Promise<void> {
+  try {
+    await requestJson("/api/v1/auth/logout", { method: "POST" });
+  } finally {
+    setStoredToken(null);
+  }
+}
+
+export async function authMe(): Promise<AuthResponseDTO> {
+  return requestJson<AuthResponseDTO>("/api/v1/auth/me");
+}
+
+export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
+  return `${API_BASE}/api/v1/auth/github/start?next_path=${encodeURIComponent(nextPath)}`;
+}
+
+// --- Guided Setup & Workspace Settings ---
+
+export async function fetchSetupStatus(): Promise<SetupStatusDTO> {
+  return requestJson<SetupStatusDTO>("/api/v1/setup/status");
+}
+
+export async function createGithubManifest(payload: {
+  app_name: string;
+  public_url?: string;
+  is_public?: boolean;
+}): Promise<GitHubManifestResponse> {
+  return requestJson<GitHubManifestResponse>("/api/v1/setup/github-manifest", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchWorkspaceSettings(): Promise<WorkspaceSettingsDTO> {
+  return requestJson<WorkspaceSettingsDTO>("/api/v1/settings");
+}
+
+export async function updateGithubSettings(payload: {
+  github_app_id?: string | null;
+  github_app_slug?: string | null;
+  github_private_key_pem?: string | null;
+  github_webhook_secret?: string | null;
+}): Promise<WorkspaceSettingsDTO> {
+  return requestJson<WorkspaceSettingsDTO>("/api/v1/settings/github", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateLlmSettings(payload: {
+  llm_mode: "managed" | "byok";
+  default_model: string;
+  fallback_models: string[];
+  openai_api_key?: string | null;
+  anthropic_api_key?: string | null;
+  openrouter_api_key?: string | null;
+}): Promise<WorkspaceSettingsDTO> {
+  return requestJson<WorkspaceSettingsDTO>("/api/v1/settings/llm", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateRuntimeSettings(payload: {
+  sandbox_driver: "docker" | "ecs" | "e2b" | "local";
+  max_concurrency: number;
+}): Promise<WorkspaceSettingsDTO> {
+  return requestJson<WorkspaceSettingsDTO>("/api/v1/settings/runtime", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testLlmSettings(payload: {
+  provider: "openai" | "anthropic" | "openrouter" | "managed";
+  model?: string;
+}): Promise<LlmTestResponse> {
+  return requestJson<LlmTestResponse>("/api/v1/settings/llm/test", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deployRepoBots(
+  repoId: string,
+  payload: DeployBotsRequest
+): Promise<DeployBotsResponse> {
+  return requestJson<DeployBotsResponse>(`/api/v1/repos/${repoId}/deploy-bots`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// --- Public Contact ---
+
+export async function submitContactForm(payload: {
+  name: string;
+  email: string;
+  company?: string;
+  topic: string;
+  message: string;
+}): Promise<ContactResponse> {
+  return requestJson<ContactResponse>("/api/v1/public/contact", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+// --- Operational Dashboard ---
+
+export async function fetchRuns(params?: {
+  status?: string;
+  agent?: string;
+  repo_id?: string;
+}): Promise<ApiResult<AgentRun[]>> {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.agent) qs.set("agent", params.agent);
+  if (params?.repo_id) qs.set("repo_id", params.repo_id);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  try {
+    const data = await requestJson<AgentRun[]>(`/api/v1/runs${suffix}`);
+    return { data, demo: false };
+  } catch (err) {
+    const filtered = DEMO_RUNS.filter((r) => {
+      if (params?.status && r.status !== params.status) return false;
+      if (params?.agent && r.agent !== params.agent) return false;
+      if (params?.repo_id && r.repo_id !== params.repo_id) return false;
+      return true;
+    });
+    return { data: filtered, demo: true, error: String(err) };
+  }
+}
+
+export async function fetchRunDetail(
+  id: string
+): Promise<ApiResult<{ run: AgentRun; steps: RunStep[] }>> {
+  try {
+    const [run, steps] = await Promise.all([
+      requestJson<AgentRun>(`/api/v1/runs/${id}`),
+      requestJson<RunStep[]>(`/api/v1/runs/${id}/steps`),
+    ]);
+    return { data: { run, steps }, demo: false };
+  } catch (err) {
+    const run = DEMO_RUNS.find((r) => r.id === id) ?? DEMO_RUNS[0];
+    const steps = DEMO_STEPS[run.id] ?? DEMO_STEPS[DEMO_RUNS[0].id];
+    return { data: { run, steps }, demo: true, error: String(err) };
+  }
+}
+
+export async function triggerManualRun(
+  payload: components["schemas"]["ManualRun"]
+): Promise<AgentRun> {
+  return requestJson<AgentRun>("/api/v1/runs", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function approveRunWrite(
+  runId: string,
+  githubUserToken: string
+): Promise<void> {
+  await requestJson<void>(`/api/v1/runs/${runId}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ github_user_token: githubUserToken }),
+  });
+}
+
+export async function fetchRepos(): Promise<ApiResult<Repository[]>> {
+  try {
+    const data = await requestJson<Repository[]>("/api/v1/repos");
+    return { data, demo: false };
+  } catch (err) {
+    return { data: DEMO_REPOS, demo: true, error: String(err) };
+  }
+}
+
+export async function fetchRepoPolicy(repoId: string): Promise<ApiResult<RepoPolicy>> {
+  try {
+    const data = await requestJson<RepoPolicy>(`/api/v1/repos/${repoId}/policy`);
+    return { data, demo: false };
+  } catch (err) {
+    return { data: DEMO_POLICY, demo: true, error: String(err) };
+  }
+}
+
+export async function saveRepoPolicy(
+  repoId: string,
+  policy: RepoPolicy
+): Promise<RepoPolicy> {
+  return requestJson<RepoPolicy>(`/api/v1/repos/${repoId}/policy`, {
+    method: "PUT",
+    body: JSON.stringify(policy),
+  });
+}
+
+export async function fetchPlans(): Promise<ApiResult<PlanItem[]>> {
+  try {
+    const data = await requestJson<PlanItem[]>("/api/v1/plans");
+    return { data, demo: false };
+  } catch (err) {
+    return { data: DEMO_PLANS, demo: true, error: String(err) };
+  }
+}
+
+export async function createPlanItem(
+  payload: components["schemas"]["PlanCreate"]
+): Promise<PlanItem> {
+  return requestJson<PlanItem>("/api/v1/plans", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updatePlanItem(
+  planId: string,
+  patch: components["schemas"]["PlanPatch"]
+): Promise<PlanItem> {
+  return requestJson<PlanItem>(`/api/v1/plans/${planId}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function fetchUsage(): Promise<ApiResult<UsageView>> {
+  try {
+    const data = await requestJson<UsageView>("/api/v1/usage");
+    return { data, demo: false };
+  } catch (err) {
+    return { data: DEMO_USAGE, demo: true, error: String(err) };
+  }
+}
+
+export async function fetchBillingPlans(): Promise<
+  ApiResult<Record<Plan, Entitlements>>
+> {
+  try {
+    const data = await requestJson<Record<Plan, Entitlements>>(
+      "/api/v1/billing/plans"
+    );
+    return { data, demo: false };
+  } catch (err) {
+    return { data: DEMO_PLANS_CATALOG, demo: true, error: String(err) };
+  }
+}
+
+export async function startCheckout(
+  plan: Plan
+): Promise<components["schemas"]["BillingCheckout"]> {
+  return requestJson<components["schemas"]["BillingCheckout"]>(
+    "/api/v1/billing/checkout",
+    {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+    }
+  );
+}
+
+export async function saveProviderKey(
+  provider: string,
+  key: string
+): Promise<void> {
+  await requestJson<void>("/api/v1/billing/provider-key", {
+    method: "PUT",
+    body: JSON.stringify({ provider, key }),
+  });
+}
+
+export async function disableByok(): Promise<void> {
+  await requestJson<void>("/api/v1/billing/provider-key", {
+    method: "DELETE",
+  });
+}
+
+// --- Control Plane, Entitlements, Logs, Rollbacks & Approvals ---
+
+export type PlanTier = "FREE" | "PRO" | "TEAM" | "ENTERPRISE";
+
+export interface ResolvedFeatureDTO {
+  key: string;
+  name: string;
+  description: string;
+  category: "agents" | "ops" | "governance";
+  stage: "ga" | "beta_opt_in" | "allowlist_tenants" | "alpha";
+  min_plan: PlanTier;
+  required_plan: PlanTier;
+  allowed: boolean;
+  source: string;
+  beta_eligible: boolean;
+  beta_enabled: boolean;
+  limit_value: number | null;
+  upgrade_url: string;
+}
+
+export interface EntitlementsResponseDTO {
+  tenant_id: string;
+  plan: PlanTier;
+  self_hosted: boolean;
+  dev_plan_switch_enabled: boolean;
+  limits: {
+    max_repos: number;
+    sandbox_minutes: number;
+    log_retention_days: number;
+    concurrency: number;
+    managed_tokens: number;
+  };
+  features: Record<string, ResolvedFeatureDTO>;
+  feature_list: ResolvedFeatureDTO[];
+  usage: {
+    repos_count: number;
+    sandbox_seconds: number;
+    tokens_in: number;
+    tokens_out: number;
+    cost_usd: number;
+  };
+}
+
+export interface LogEntryDTO {
+  id: string;
+  timestamp: string;
+  level: "INFO" | "WARN" | "ERROR";
+  source: "run" | "sandbox" | "step" | "control";
+  run_id: string | null;
+  repo_id: string | null;
+  repo_full_name: string | null;
+  agent: string | null;
+  status: string | null;
+  step_seq: number | null;
+  kind: string;
+  message: string;
+  cost_tokens: number;
+  metadata: Record<string, unknown>;
+}
+
+export interface WebhookDeliveryDTO {
+  id: string;
+  tenant_id: string;
+  delivery_id: string;
+  event: string;
+  repo_full_name: string | null;
+  status: string;
+  payload_json: Record<string, unknown> | null;
+  replayed_count: number;
+  received_at: string;
+}
+
+export interface AuditLogDTO {
+  id: string;
+  tenant_id: string;
+  actor_user_id: string | null;
+  actor_email: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  summary: string;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface WriteActionReceiptDTO {
+  id: string;
+  tenant_id: string;
+  run_id: string | null;
+  repo_id: string;
+  repo_full_name: string;
+  action_type: "pr_opened" | "pr_merged" | "commit_pushed" | "policy_updated";
+  pr_number: number | null;
+  branch_name: string | null;
+  base_sha: string | null;
+  head_sha: string | null;
+  merge_commit_sha: string | null;
+  status: "active" | "rolled_back";
+  rolled_back_at: string | null;
+  rollback_pr_url: string | null;
+  rollback_reason: string | null;
+  created_at: string;
+}
+
+export interface PolicySnapshotDTO {
+  id: string;
+  tenant_id: string;
+  repo_id: string;
+  version: number;
+  policy_json: Record<string, unknown>;
+  created_by_email: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface KillSwitchStateDTO {
+  active: boolean;
+  reason: string | null;
+  killed_at: string | null;
+  default_require_approval: boolean;
+}
+
+export interface ApprovalItemDTO {
+  run_id: string;
+  repo_id: string;
+  repo_full_name: string;
+  agent: string;
+  trigger: string;
+  status: string;
+  base_sha: string;
+  summary: string;
+  diff_summary: string;
+  verify_passed: boolean;
+  checks: string[];
+  created_at: string;
+  decision: "pending" | "approved" | "rejected";
+}
+
+export async function fetchEntitlements(): Promise<EntitlementsResponseDTO> {
+  return requestJson<EntitlementsResponseDTO>("/api/v1/entitlements");
+}
+
+export async function toggleBetaFeature(
+  featureKey: string,
+  enabled: boolean
+): Promise<ResolvedFeatureDTO> {
+  return requestJson<ResolvedFeatureDTO>(
+    `/api/v1/entitlements/beta/${encodeURIComponent(featureKey)}`,
+    {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }
+  );
+}
+
+export async function devSwitchPlan(plan: PlanTier): Promise<EntitlementsResponseDTO> {
+  return requestJson<EntitlementsResponseDTO>("/api/v1/billing/dev-switch-plan", {
+    method: "POST",
+    body: JSON.stringify({ plan }),
+  });
+}
+
+export async function seedDemoWorkspace(): Promise<{ seeded: boolean }> {
+  return requestJson<{ seeded: boolean }>("/api/v1/controls/seed-demo", {
+    method: "POST",
+  });
+}
+
+export async function fetchLogs(params?: {
+  repo_id?: string;
+  agent?: string;
+  level?: string;
+  status?: string;
+  run_id?: string;
+  q?: string;
+}): Promise<LogEntryDTO[]> {
+  const qs = new URLSearchParams();
+  if (params?.repo_id) qs.set("repo_id", params.repo_id);
+  if (params?.agent) qs.set("agent", params.agent);
+  if (params?.level) qs.set("level", params.level);
+  if (params?.status) qs.set("status", params.status);
+  if (params?.run_id) qs.set("run_id", params.run_id);
+  if (params?.q) qs.set("q", params.q);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestJson<LogEntryDTO[]>(`/api/v1/logs${suffix}`);
+}
+
+export function getLogStreamUrl(): string {
+  return `${API_BASE}/api/v1/logs/stream`;
+}
+
+export async function fetchWebhookDeliveries(): Promise<WebhookDeliveryDTO[]> {
+  return requestJson<WebhookDeliveryDTO[]>("/api/v1/logs/webhooks");
+}
+
+export async function replayWebhook(deliveryId: string): Promise<WebhookDeliveryDTO> {
+  return requestJson<WebhookDeliveryDTO>(
+    `/api/v1/logs/webhooks/${encodeURIComponent(deliveryId)}/replay`,
+    { method: "POST" }
+  );
+}
+
+export async function fetchAuditLogs(q?: string): Promise<AuditLogDTO[]> {
+  const suffix = q ? `?q=${encodeURIComponent(q)}` : "";
+  return requestJson<AuditLogDTO[]>(`/api/v1/logs/audit${suffix}`);
+}
+
+export async function exportAuditLogs(format: "csv" | "json"): Promise<string> {
+  const token = getStoredToken() || process.env.NEXT_PUBLIC_API_TOKEN;
+  const res = await fetch(`${API_BASE}/api/v1/logs/audit/export?format=${format}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
+  });
+  if (!res.ok) {
+    throw new Error(`Export failed (${res.status})`);
+  }
+  return res.text();
+}
+
+export async function pauseRepository(repoId: string, reason: string): Promise<Repository> {
+  return requestJson<Repository>(`/api/v1/repos/${repoId}/pause`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function resumeRepository(repoId: string): Promise<Repository> {
+  return requestJson<Repository>(`/api/v1/repos/${repoId}/resume`, {
+    method: "POST",
+  });
+}
+
+export async function fetchPolicyHistory(repoId: string): Promise<PolicySnapshotDTO[]> {
+  return requestJson<PolicySnapshotDTO[]>(`/api/v1/repos/${repoId}/policy/history`);
+}
+
+export async function restorePolicySnapshot(
+  repoId: string,
+  snapshotId: string
+): Promise<PolicySnapshotDTO> {
+  return requestJson<PolicySnapshotDTO>(
+    `/api/v1/repos/${repoId}/policy/restore/${snapshotId}`,
+    { method: "POST" }
+  );
+}
+
+export async function fetchKillSwitch(): Promise<KillSwitchStateDTO> {
+  return requestJson<KillSwitchStateDTO>("/api/v1/controls/kill-switch");
+}
+
+export async function updateKillSwitch(payload: {
+  active: boolean;
+  reason?: string;
+  default_require_approval?: boolean;
+}): Promise<KillSwitchStateDTO> {
+  return requestJson<KillSwitchStateDTO>("/api/v1/controls/kill-switch", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchRollbacks(): Promise<WriteActionReceiptDTO[]> {
+  return requestJson<WriteActionReceiptDTO[]>("/api/v1/rollbacks");
+}
+
+export async function executeRollback(
+  receiptId: string,
+  payload: {
+    strategy?: "close_pr_delete_branch" | "revert_merged_pr" | "restore_policy";
+    reason?: string;
+  }
+): Promise<WriteActionReceiptDTO> {
+  return requestJson<WriteActionReceiptDTO>(`/api/v1/rollbacks/${receiptId}/execute`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchApprovals(): Promise<ApprovalItemDTO[]> {
+  return requestJson<ApprovalItemDTO[]>("/api/v1/approvals");
+}
+
+export async function decideApproval(
+  runId: string,
+  decision: "approve" | "reject",
+  note = ""
+): Promise<ApprovalItemDTO> {
+  return requestJson<ApprovalItemDTO>(`/api/v1/approvals/${runId}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ decision, note }),
+  });
+}
