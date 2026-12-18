@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
+import { MobileBridgeInit } from "@/components/MobileBridgeInit";
 
 const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -50,7 +51,10 @@ export default function RootLayout({
       className={`${instrumentSerif.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable}`}
     >
       <body className="antialiased">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <MobileBridgeInit />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

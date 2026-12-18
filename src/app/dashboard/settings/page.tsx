@@ -11,6 +11,8 @@ import {
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { MobileNotificationsCard } from "@/components/MobileNotificationsCard";
+import { triggerHaptic } from "@/lib/mobile-bridge";
 
 type TabId = "account" | "github" | "llm" | "runtime" | "danger";
 
@@ -153,6 +155,7 @@ export default function WorkspaceSettingsPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => {
+              triggerHaptic("selection");
               setTab(t.id);
               setNotice(null);
               setError(null);
@@ -180,6 +183,7 @@ export default function WorkspaceSettingsPage() {
       )}
 
       {tab === "account" && (
+        <div className="space-y-6">
         <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-4">
           <h2 className="font-semibold text-base">Account &amp; Tenant Identity</h2>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
@@ -196,6 +200,8 @@ export default function WorkspaceSettingsPage() {
               </dd>
             </div>
           </dl>
+        </div>
+        <MobileNotificationsCard />
         </div>
       )}
 

@@ -27,6 +27,7 @@ import {
   type PlanTier,
   type ResolvedFeatureDTO,
 } from "@/lib/api";
+import { triggerHaptic } from "@/lib/mobile-bridge";
 
 interface EntitlementsContextValue {
   entitlements: EntitlementsResponseDTO | null;
@@ -85,8 +86,15 @@ export function EntitlementsProvider({ children }: { children: React.ReactNode }
   );
 
   const toggleKillSwitch = useCallback(async (active: boolean, reason?: string) => {
-    const updated = await updateKillSwitch({ active, reason });
-    setKillSwitch(updated);
+    triggerHaptic("medium");
+    try {
+      const updated = await updateKillSwitch({ active, reason });
+      setKillSwitch(updated);
+      triggerHaptic(active ? "warning" : "success");
+    } catch (err) {
+      triggerHaptic("error");
+      throw err;
+    }
   }, []);
 
   const getFeature = useCallback(

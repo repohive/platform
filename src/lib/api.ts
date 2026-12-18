@@ -792,3 +792,46 @@ export async function decideApproval(
     body: JSON.stringify({ decision, note }),
   });
 }
+
+export interface MobilePushTokenDTO {
+  id: string;
+  platform: "ios" | "android" | string;
+  device_name: string | null;
+  token_preview: string;
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MobilePushTokenListDTO {
+  count: number;
+  enabled_count: number;
+  devices: MobilePushTokenDTO[];
+}
+
+export async function fetchMobilePushTokens(): Promise<MobilePushTokenListDTO> {
+  return requestJson<MobilePushTokenListDTO>("/api/v1/mobile/push-tokens");
+}
+
+export async function registerMobilePushToken(payload: {
+  token: string;
+  platform: "ios" | "android";
+  device_name?: string;
+}): Promise<MobilePushTokenDTO> {
+  return requestJson<MobilePushTokenDTO>("/api/v1/mobile/push-tokens", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteMobilePushToken(params: {
+  id?: string;
+  token?: string;
+}): Promise<{ deleted: number }> {
+  const qs = new URLSearchParams();
+  if (params.id) qs.set("id", params.id);
+  if (params.token) qs.set("token", params.token);
+  return requestJson<{ deleted: number }>(`/api/v1/mobile/push-tokens?${qs.toString()}`, {
+    method: "DELETE",
+  });
+}

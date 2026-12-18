@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, ShieldCheck, Terminal } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, Share2, ShieldCheck, Terminal } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
 import { approveRunWrite, fetchRunDetail } from "@/lib/api";
+import { shareItem, triggerHaptic } from "@/lib/mobile-bridge";
 import type { AgentRun, RunStep } from "@/lib/demo-data";
 
 export default function RunDetailPage() {
@@ -16,6 +17,7 @@ export default function RunDetailPage() {
   const [demo, setDemo] = useState(false);
   const [token, setToken] = useState("");
   const [approveMsg, setApproveMsg] = useState<string | null>(null);
+  const [shareLabel, setShareLabel] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchRunDetail(runId).then((res) => {
@@ -33,11 +35,32 @@ export default function RunDetailPage() {
     setApproveMsg(null);
     try {
       await approveRunWrite(run.id, token.trim());
+      triggerHaptic("success");
       setApproveMsg("Maintainer approval signal sent to Temporal workflow.");
       setToken("");
     } catch (err) {
+      triggerHaptic("error");
       setApproveMsg(`Approval failed: ${String(err)}`);
     }
+  }
+
+  async function handleShare() {
+    if (!run) return;
+    const url =
+      typeof window !== "undefined"
+        ? window.location.href
+        : `https://platform.repohive.stashdev.com/dashboard/runs/${run.id}`;
+    const outcome = await shareItem({
+      title: `RepoHive ${run.agent} run`,
+      text: `RepoHive ${run.agent} run (${run.status}) — ${run.id.slice(0, 8)}`,
+      url,
+    });
+    if (outcome === "copied") {
+      setShareLabel("Link copied");
+    } else if (outcome === "native" || outcome === "web-share") {
+      setShareLabel("Shared");
+    }
+    setTimeout(() => setShareLabel(null), 2500);
   }
 
   return (
@@ -74,6 +97,21 @@ export default function RunDetailPage() {
                 </span>
               </div>
               <div className="text-xs text-slate-400 mt-1">Trigger: {run.trigger}</div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void handleShare()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#243047] bg-[#0b0f17] text-xs font-medium text-slate-200 hover:border-sky-400/50 hover:text-white transition-colors"
+              >
+                {shareLabel ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <Share2 className="h-3.5 w-3.5" />
+                )}
+                {shareLabel ?? "Share Run"}
+              </button>
             </div>
 
             {run.status === "VERIFYING" && (

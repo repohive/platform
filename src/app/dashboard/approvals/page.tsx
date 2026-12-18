@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileDiff, ShieldCheck, XCircle } from "lucide-react";
 import { decideApproval, fetchApprovals, type ApprovalItemDTO } from "@/lib/api";
 import { FeatureGate } from "@/components/FeatureGate";
+import { triggerHaptic } from "@/lib/mobile-bridge";
 
 export default function ApprovalsPage() {
   const [items, setItems] = useState<ApprovalItemDTO[]>([]);
@@ -28,6 +29,7 @@ export default function ApprovalsPage() {
   }, [load]);
 
   async function handleDecision(runId: string, decision: "approve" | "reject") {
+    triggerHaptic("medium");
     setBusyId(runId);
     setNotice(null);
     setError(null);
@@ -38,12 +40,14 @@ export default function ApprovalsPage() {
         decision === "approve" ? "Approved via Approval Queue" : "Rejected via Approval Queue"
       );
       setItems((prev) => prev.map((it) => (it.run_id === updated.run_id ? updated : it)));
+      triggerHaptic(decision === "approve" ? "success" : "warning");
       setNotice(
         decision === "approve"
           ? `Approved & pushed ${updated.agent} run on ${updated.repo_full_name}. Receipt created in Rollbacks.`
           : `Rejected ${updated.agent} run on ${updated.repo_full_name}.`
       );
     } catch (err) {
+      triggerHaptic("error");
       setError(err instanceof Error ? err.message : "Decision failed");
     } finally {
       setBusyId(null);

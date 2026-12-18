@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Play, RefreshCw, ShieldAlert } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
 import { fetchRepos, fetchRuns, fetchUsage, triggerManualRun } from "@/lib/api";
+import { triggerHaptic } from "@/lib/mobile-bridge";
 import {
   ALL_AGENTS,
   type AgentName,
@@ -75,8 +76,10 @@ export default function OverviewPage() {
       setRuns((prev) => [created, ...prev]);
       setShowTrigger(false);
       setTriggerRequest("");
+      triggerHaptic("success");
       setTriggerMsg(`Queued ${created.agent} run ${created.id.slice(0, 8)}`);
     } catch (err) {
+      triggerHaptic("error");
       setTriggerMsg(`Could not trigger against live API: ${String(err)}`);
     }
   }
