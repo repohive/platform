@@ -63,7 +63,7 @@ jobs:
             "content": {
               "source": {
                 "sourceType": "TEXT",
-                "text": "set -euo pipefail\ncd /opt/repohive/platform\ngit fetch origin main\ngit reset --hard origin/main\ncd /opt/repohive\ndocker compose -f docker-compose.prod.yml up -d --build platform\n"
+                "text": "set -euo pipefail\ncd /opt/repohive/platform\ngit fetch origin main\ngit reset --hard origin/main\ncd /opt/repohive/core\nDOCKER=docker; docker info >/dev/null 2>&1 || DOCKER='sudo docker'\n$DOCKER compose -f docker-compose.prod.yml up -d --build platform\n"
               },
               "output": { "outputType": "TEXT" }
             }
