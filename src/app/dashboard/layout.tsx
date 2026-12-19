@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
@@ -51,6 +52,16 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
   }
 
   const onboardingDone = session?.onboarding?.completed ?? false;
+  const navRef = useRef<HTMLElement | null>(null);
+
+  // On phones the nav is a horizontal scroller; keep the current page's item visible.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || window.innerWidth >= 1024) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!active) return;
+    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-[#f7f5f0] text-[#141413]">
@@ -68,7 +79,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
           {entitlements?.plan && <PlanBadge plan={entitlements.plan} />}
         </div>
 
-        <nav aria-label="Dashboard" className="flex-1 p-3 flex lg:flex-col gap-1 overflow-x-auto">
+        <nav ref={navRef} aria-label="Dashboard" className="relative flex-1 p-3 flex lg:flex-col gap-1 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.exact
@@ -78,7 +89,8 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`shrink-0 flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 min-h-11 lg:min-h-0 flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   active
                     ? "bg-[#181816] text-[#f7f5f0]"
                     : "text-[#52514c] hover:text-[#141413] hover:bg-[#e5e0d4]"

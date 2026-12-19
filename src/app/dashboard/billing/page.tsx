@@ -277,50 +277,52 @@ export default function BillingBetaPage() {
           </span>
         </div>
 
-        <table className="w-full text-left text-sm">
-          <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
-            <tr>
-              <th className="px-4 py-3">Feature</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Min Plan</th>
-              <th className="px-4 py-3">Access Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#efece4]">
-            {features.map((f) => (
-              <tr key={f.key} className="hover:bg-[#faf8f4]">
-                <td className="px-4 py-3">
-                  <div className="font-medium text-[#141413]">{f.name}</div>
-                  <div className="font-mono text-[11px] text-[#52514c]">{f.key}</div>
-                </td>
-                <td className="px-4 py-3 font-mono text-xs uppercase text-[#52514c]">
-                  {f.category}
-                </td>
-                <td className="px-4 py-3">
-                  <PlanBadge plan={f.min_plan} />
-                </td>
-                <td className="px-4 py-3">
-                  {f.allowed ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/30 font-mono text-[11px]">
-                      <Check className="h-3 w-3" />
-                      {f.source === "beta" ? "Beta Active" : "Unlocked"}
-                    </span>
-                  ) : f.beta_eligible ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-800 border border-amber-500/30 font-mono text-[11px]">
-                      <FlaskConical className="h-3 w-3" />
-                      Beta Eligible
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#efece4] text-[#52514c] border border-[#c6bfb0] font-mono text-[11px]">
-                      <Lock className="h-3 w-3" />
-                      Locked ({f.required_plan})
-                    </span>
-                  )}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
+              <tr>
+                <th className="px-4 py-3">Feature</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Min Plan</th>
+                <th className="px-4 py-3">Access Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-[#efece4]">
+              {features.map((f) => (
+                <tr key={f.key} className="hover:bg-[#faf8f4]">
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-[#141413]">{f.name}</div>
+                    <div className="font-mono text-[11px] text-[#52514c]">{f.key}</div>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs uppercase text-[#52514c]">
+                    {f.category}
+                  </td>
+                  <td className="px-4 py-3">
+                    <PlanBadge plan={f.min_plan} />
+                  </td>
+                  <td className="px-4 py-3">
+                    {f.allowed ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/30 font-mono text-[11px]">
+                        <Check className="h-3 w-3" />
+                        {f.source === "beta" ? "Beta Active" : "Unlocked"}
+                      </span>
+                    ) : f.beta_eligible ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-800 border border-amber-500/30 font-mono text-[11px]">
+                        <FlaskConical className="h-3 w-3" />
+                        Beta Eligible
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#efece4] text-[#52514c] border border-[#c6bfb0] font-mono text-[11px]">
+                        <Lock className="h-3 w-3" />
+                        Locked ({f.required_plan})
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

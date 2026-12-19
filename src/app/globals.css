@@ -20,13 +20,19 @@ html {
   scroll-behavior: smooth;
   background: var(--paper);
   color: var(--ink);
+  overflow-x: clip;
 }
 
 body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 .font-display {

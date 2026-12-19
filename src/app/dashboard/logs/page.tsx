@@ -172,7 +172,7 @@ export default function LogsPage() {
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ddd8cc]">
-        <div className="flex gap-1">
+        <div className="flex gap-1 min-w-0 max-w-full overflow-x-auto">
           {(
             [
               { id: "runs", label: "Run & Sandbox Logs", icon: ScrollText, count: logs.length },
@@ -187,7 +187,7 @@ export default function LogsPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                   active
                     ? "border-[#141413] text-[#141413]"
                     : "border-transparent text-[#52514c] hover:text-[#141413]"
@@ -317,64 +317,66 @@ export default function LogsPage() {
       {tab === "webhooks" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 rounded-xl border border-[#ddd8cc] bg-white overflow-hidden">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
-                <tr>
-                  <th className="px-4 py-3">Event</th>
-                  <th className="px-4 py-3">Repository</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#efece4]">
-                {webhooks.map((wh) => (
-                  <tr
-                    key={wh.id}
-                    onClick={() => setSelectedWebhook(wh)}
-                    className={`cursor-pointer hover:bg-[#faf8f4] ${
-                      selectedWebhook?.id === wh.id ? "bg-[#f7f5f0]" : ""
-                    }`}
-                  >
-                    <td className="px-4 py-3">
-                      <div className="font-mono text-xs font-semibold text-[#141413]">
-                        {wh.event}
-                      </div>
-                      <div className="font-mono text-[11px] text-[#52514c]">{wh.delivery_id}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#52514c]">
-                      {wh.repo_full_name ?? "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded border font-mono text-[11px] ${
-                          wh.status === "failed"
-                            ? "bg-[#c23e1b]/10 text-[#c23e1b] border-[#c23e1b]/30"
-                            : "bg-[#0f766e]/10 text-[#0f766e] border-[#0f766e]/30"
-                        }`}
-                      >
-                        {wh.status}
-                        {wh.replayed_count > 0 ? ` (×${wh.replayed_count})` : ""}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                      {canReplay ? (
-                        <button
-                          type="button"
-                          disabled={busyId === wh.delivery_id}
-                          onClick={() => handleReplay(wh.delivery_id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#141413] text-xs font-medium text-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0] disabled:opacity-50"
-                        >
-                          <RotateCw className="h-3 w-3" />
-                          {busyId === wh.delivery_id ? "Replaying..." : "Replay"}
-                        </button>
-                      ) : (
-                        <span className="font-mono text-[11px] text-[#52514c]">PRO</span>
-                      )}
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
+                  <tr>
+                    <th className="px-4 py-3">Event</th>
+                    <th className="px-4 py-3">Repository</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#efece4]">
+                  {webhooks.map((wh) => (
+                    <tr
+                      key={wh.id}
+                      onClick={() => setSelectedWebhook(wh)}
+                      className={`cursor-pointer hover:bg-[#faf8f4] ${
+                        selectedWebhook?.id === wh.id ? "bg-[#f7f5f0]" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-3">
+                        <div className="font-mono text-xs font-semibold text-[#141413]">
+                          {wh.event}
+                        </div>
+                        <div className="font-mono text-[11px] text-[#52514c]">{wh.delivery_id}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#52514c]">
+                        {wh.repo_full_name ?? "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded border font-mono text-[11px] ${
+                            wh.status === "failed"
+                              ? "bg-[#c23e1b]/10 text-[#c23e1b] border-[#c23e1b]/30"
+                              : "bg-[#0f766e]/10 text-[#0f766e] border-[#0f766e]/30"
+                          }`}
+                        >
+                          {wh.status}
+                          {wh.replayed_count > 0 ? ` (×${wh.replayed_count})` : ""}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        {canReplay ? (
+                          <button
+                            type="button"
+                            disabled={busyId === wh.delivery_id}
+                            onClick={() => handleReplay(wh.delivery_id)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#141413] text-xs font-medium text-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0] disabled:opacity-50"
+                          >
+                            <RotateCw className="h-3 w-3" />
+                            {busyId === wh.delivery_id ? "Replaying..." : "Replay"}
+                          </button>
+                        ) : (
+                          <span className="font-mono text-[11px] text-[#52514c]">PRO</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 space-y-3">
@@ -432,34 +434,36 @@ export default function LogsPage() {
             </div>
 
             <div className="rounded-xl border border-[#ddd8cc] bg-white overflow-hidden">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
-                  <tr>
-                    <th className="px-4 py-3">Timestamp</th>
-                    <th className="px-4 py-3">Actor</th>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Summary</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#efece4]">
-                  {audits.map((row) => (
-                    <tr key={row.id} className="hover:bg-[#faf8f4]">
-                      <td className="px-4 py-3 font-mono text-xs text-[#52514c] whitespace-nowrap">
-                        {new Date(row.created_at).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs text-[#141413]">
-                        {row.actor_email}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded bg-[#efece4] border border-[#ddd8cc] font-mono text-[11px] text-[#141413]">
-                          {row.action}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-[#141413]">{row.summary}</td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
+                    <tr>
+                      <th className="px-4 py-3">Timestamp</th>
+                      <th className="px-4 py-3">Actor</th>
+                      <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Summary</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#efece4]">
+                    {audits.map((row) => (
+                      <tr key={row.id} className="hover:bg-[#faf8f4]">
+                        <td className="px-4 py-3 font-mono text-xs text-[#52514c] whitespace-nowrap">
+                          {new Date(row.created_at).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#141413]">
+                          {row.actor_email}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="px-2 py-0.5 rounded bg-[#efece4] border border-[#ddd8cc] font-mono text-[11px] text-[#141413]">
+                            {row.action}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-sm text-[#141413]">{row.summary}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </FeatureGate>

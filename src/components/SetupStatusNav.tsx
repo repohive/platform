@@ -92,7 +92,7 @@ export function SetupStatusNav() {
             "text-[10px] font-mono px-1.5 py-0.5 rounded border " +
             (allDone
               ? "bg-emerald-600/10 text-emerald-700 border-emerald-600/30"
-              : "bg-[#c23e1b]/10 text-[#c23e1b] border-[#c23e1b]/30")
+              : "bg-[#c23e1b]/10 text-[#8a260c] border-[#c23e1b]/30")
           }
         >
           {allDone ? "All set" : doneCount + "/" + items.length}
