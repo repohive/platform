@@ -5,8 +5,8 @@ export function BrandMark({
   className?: string;
   inverted?: boolean;
 }) {
-  const bg = inverted ? "#F7F5F0" : "#181816";
-  const stroke = inverted ? "#181816" : "#F7F5F0";
+  // 7-facet RepoHive mark: six outer wedge facets around a vermilion hexagonal core.
+  const facet = inverted ? "#F7F5F0" : "#181816";
   return (
     <svg
       viewBox="0 0 32 32"
@@ -15,29 +15,15 @@ export function BrandMark({
       className={className}
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="7" fill={bg} />
-      <polygon
-        points="16,5.5 21.2,8.5 21.2,14.5 16,17.5 10.8,14.5 10.8,8.5"
-        stroke={stroke}
-        strokeWidth="1.6"
-        fill="none"
-      />
-      <polygon
-        points="10.8,14.5 16,17.5 16,23.5 10.8,26.5 5.6,23.5 5.6,17.5"
-        stroke={stroke}
-        strokeWidth="1.6"
-        fill="none"
-      />
-      <polygon
-        points="21.2,14.5 26.4,17.5 26.4,23.5 21.2,26.5 16,23.5 16,17.5"
-        stroke={stroke}
-        strokeWidth="1.6"
-        fill="none"
-      />
-      <polygon
-        points="16,13.3 18.8,14.9 18.8,18.1 16,19.7 13.2,18.1 13.2,14.9"
-        fill="#C23E1B"
-      />
+      <g fill={facet}>
+        <polygon points="20.43,9.36 23.96,15.49 29.86,15.49 29.86,8.00 23.37,4.26" />
+        <polygon points="16.00,0.00 9.52,3.74 12.46,8.85 19.54,8.85 22.48,3.74" />
+        <polygon points="8.63,4.26 2.14,8.00 2.14,15.49 8.04,15.49 11.57,9.36" />
+        <polygon points="2.14,16.51 2.14,24.00 8.63,27.74 11.57,22.64 8.04,16.51" />
+        <polygon points="9.52,28.26 16.00,32.00 22.48,28.26 19.54,23.15 12.46,23.15" />
+        <polygon points="23.37,27.74 29.86,24.00 29.86,16.51 23.96,16.51 20.43,22.64" />
+      </g>
+      <polygon points="23.04,16.00 19.52,9.90 12.48,9.90 8.96,16.00 12.48,22.10 19.52,22.10" fill="#C23E1B" />
     </svg>
   );
 }
