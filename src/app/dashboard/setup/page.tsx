@@ -48,6 +48,16 @@ const PRESETS: Array<{ id: StackPreset; label: string; cmds: string }> = [
   { id: "custom", label: "Custom", cmds: "make test" },
 ];
 
+// Wizard buttons: consistent 44px touch targets, single-line labels, never shrink into neighbors.
+const BTN_BASE =
+  "inline-flex items-center justify-center gap-2 min-h-11 whitespace-nowrap rounded-md px-4 py-2.5 text-sm font-medium transition-colors";
+const BTN_BACK = `${BTN_BASE} w-full sm:w-auto border border-[#c6bfb0] text-[#52514c] hover:text-[#141413]`;
+const BTN_SECONDARY = `${BTN_BASE} w-full sm:w-auto border border-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0]`;
+const BTN_PRIMARY = `${BTN_BASE} w-full sm:w-auto bg-[#c23e1b] text-white hover:bg-[#a63315] disabled:opacity-60`;
+// Mobile: stacked, primary CTA on top (DOM order is reversed visually); desktop: Back left, actions right.
+const ACTION_BAR = "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2";
+const ACTION_GROUP = "flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto";
+
 export default function GuidedSetupPage() {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
@@ -346,7 +356,7 @@ export default function GuidedSetupPage() {
                   : "bg-white text-[#141413] border-[#ddd8cc] hover:border-[#141413]"
               }`}
             >
-              <span className="flex items-center gap-2 text-xs sm:text-sm font-medium">
+              <span className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-medium">
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{t.label}</span>
               </span>
@@ -370,7 +380,7 @@ export default function GuidedSetupPage() {
       {/* STEP 1: Connect GitHub */}
       {step === 1 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-5">
+          <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-6 space-y-5">
             <div className="space-y-1">
               <h2 className="font-semibold text-base text-[#141413]">
                 Option A · Managed SaaS Install
@@ -384,7 +394,7 @@ export default function GuidedSetupPage() {
               href={`https://github.com/apps/${status?.github_app_slug || "repohive"}/installations/new`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#181816] text-[#f7f5f0] text-sm font-medium hover:bg-[#2c2c28]"
+              className="inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-md bg-[#181816] text-[#f7f5f0] text-sm font-medium hover:bg-[#2c2c28]"
             >
               Install GitHub App
               <ExternalLink className="h-4 w-4" />
@@ -427,7 +437,7 @@ export default function GuidedSetupPage() {
               <button
                 type="button"
                 onClick={handleManifestRegister}
-                className="px-4 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
+                className={BTN_PRIMARY}
               >
                 Register GitHub App via Manifest
               </button>
@@ -447,7 +457,7 @@ export default function GuidedSetupPage() {
 
           <form
             onSubmit={handleSaveManualGithub}
-            className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-4"
+            className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-6 space-y-4"
           >
             <div className="space-y-1">
               <h2 className="font-semibold text-base text-[#141413]">
@@ -511,18 +521,11 @@ export default function GuidedSetupPage() {
                 className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono"
               />
             </div>
-            <div className="flex items-center justify-between pt-2">
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-md border border-[#141413] text-sm font-medium hover:bg-[#141413] hover:text-[#f7f5f0]"
-              >
+            <div className={ACTION_BAR}>
+              <button type="submit" className={BTN_SECONDARY}>
                 Save GitHub credentials
               </button>
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="px-4 py-2 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
-              >
+              <button type="button" onClick={() => setStep(2)} className={BTN_PRIMARY}>
                 Next: LLM Keys →
               </button>
             </div>
@@ -534,7 +537,7 @@ export default function GuidedSetupPage() {
       {step === 2 && (
         <form
           onSubmit={handleSaveLlm}
-          className="rounded-xl border border-[#ddd8cc] bg-white p-6 sm:p-8 space-y-6"
+          className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#efece4] pb-4">
             <div>
@@ -543,13 +546,14 @@ export default function GuidedSetupPage() {
                 Choose managed cloud routing or supply your own encrypted provider API keys.
               </p>
             </div>
-            <div className="inline-flex rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] p-1">
+            <div className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] p-1">
               {(["byok", "managed"] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={llmMode === m}
                   onClick={() => setLlmMode(m)}
-                  className={`px-3.5 py-1.5 rounded-md text-xs font-medium uppercase ${
+                  className={`inline-flex min-h-11 sm:min-h-0 items-center justify-center text-center px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] min-[380px]:text-xs font-medium uppercase whitespace-nowrap ${
                     llmMode === m ? "bg-[#181816] text-[#f7f5f0]" : "text-[#52514c]"
                   }`}
                 >
@@ -576,12 +580,12 @@ export default function GuidedSetupPage() {
             </div>
             <div className="space-y-1.5">
               <label htmlFor="test-provider" className="block text-sm font-medium">Verify provider</label>
-              <div className="flex gap-2">
+              <div className="flex flex-col min-[400px]:flex-row gap-2">
                 <select
                   id="test-provider"
                   value={testProvider}
                   onChange={(e) => setTestProvider(e.target.value as typeof testProvider)}
-                  className="flex-1 rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2.5 text-sm"
+                  className="w-full min-w-0 min-[400px]:flex-1 min-h-11 rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2.5 text-sm"
                 >
                   <option value="openai">OpenAI</option>
                   <option value="anthropic">Anthropic</option>
@@ -591,7 +595,7 @@ export default function GuidedSetupPage() {
                 <button
                   type="button"
                   onClick={handleTestLlm}
-                  className="px-4 py-2.5 rounded-md border border-[#141413] text-sm font-medium hover:bg-[#141413] hover:text-[#f7f5f0]"
+                  className={`${BTN_SECONDARY} shrink-0 min-[400px]:w-auto`}
                 >
                   Test Connection
                 </button>
@@ -666,26 +670,15 @@ export default function GuidedSetupPage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="px-4 py-2 rounded-md border border-[#c6bfb0] text-sm font-medium text-[#52514c] hover:text-[#141413]"
-            >
+          <div className={ACTION_BAR}>
+            <button type="button" onClick={() => setStep(1)} className={BTN_BACK}>
               ← Back
             </button>
-            <div className="flex gap-3">
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-md border border-[#141413] text-sm font-medium hover:bg-[#141413] hover:text-[#f7f5f0]"
-              >
+            <div className={ACTION_GROUP}>
+              <button type="submit" className={BTN_SECONDARY}>
                 Save LLM settings
               </button>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="px-4 py-2 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
-              >
+              <button type="button" onClick={() => setStep(3)} className={BTN_PRIMARY}>
                 Next: Repos &amp; Bots →
               </button>
             </div>
@@ -695,7 +688,7 @@ export default function GuidedSetupPage() {
 
       {/* STEP 3: Repos, Bots & Guardrails */}
       {step === 3 && (
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 sm:p-8 space-y-6">
+        <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label htmlFor="select-repo" className="block text-sm font-medium">
@@ -838,18 +831,14 @@ export default function GuidedSetupPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => setStep(2)}
-              className="px-4 py-2 rounded-md border border-[#c6bfb0] text-sm font-medium text-[#52514c] hover:text-[#141413]"
-            >
+          <div className={ACTION_BAR}>
+            <button type="button" onClick={() => setStep(2)} className={BTN_BACK}>
               ← Back
             </button>
             <button
               type="button"
               onClick={() => void generatePreviewAndAdvance()}
-              className="px-5 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
+              className={BTN_PRIMARY}
             >
               Preview .agents/ files →
             </button>
@@ -859,7 +848,7 @@ export default function GuidedSetupPage() {
 
       {/* STEP 4: Preview & Deploy */}
       {step === 4 && (
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 sm:p-8 space-y-6">
+        <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#efece4] pb-4">
             <div>
               <h2 className="font-semibold text-base text-[#141413]">
@@ -874,7 +863,7 @@ export default function GuidedSetupPage() {
               type="button"
               disabled={deploying}
               onClick={handleDeployBots}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315] disabled:opacity-60"
+              className={`${BTN_PRIMARY} sm:px-5`}
             >
               <Rocket className="h-4 w-4" />
               {deploying ? "Deploying bots..." : "Deploy & Activate Bots"}
@@ -907,7 +896,7 @@ export default function GuidedSetupPage() {
                     key={f.path}
                     type="button"
                     onClick={() => setActiveFileIdx(idx)}
-                    className={`px-3 py-1.5 rounded-md font-mono text-xs border ${
+                    className={`max-w-full break-all px-3 py-1.5 min-h-9 rounded-md font-mono text-xs border ${
                       activeFileIdx === idx
                         ? "bg-[#181816] text-[#f7f5f0] border-[#181816]"
                         : "bg-[#f7f5f0] text-[#52514c] border-[#ddd8cc]"
@@ -923,12 +912,8 @@ export default function GuidedSetupPage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between pt-2">
-            <button
-              type="button"
-              onClick={() => setStep(3)}
-              className="px-4 py-2 rounded-md border border-[#c6bfb0] text-sm font-medium text-[#52514c] hover:text-[#141413]"
-            >
+          <div className={ACTION_BAR}>
+            <button type="button" onClick={() => setStep(3)} className={BTN_BACK}>
               ← Edit guardrails
             </button>
           </div>
