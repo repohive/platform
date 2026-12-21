@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { OptionsSelect } from "@/components/OptionsSelect";
 import {
   adminApi,
   contactStatuses,
@@ -57,7 +58,9 @@ function MessageReader({
       <div className="whitespace-pre-wrap break-words rounded-lg bg-stone p-4">{contact.message}</div>
       <label className="admin-field">
         Status
-        <select
+        <OptionsSelect
+          optionCount={contactStatuses.length}
+          emptyLabel="No contact statuses available"
           className="admin-input"
           value={status}
           onChange={(e) => setStatus(e.target.value as ContactStatus)}
@@ -67,7 +70,7 @@ function MessageReader({
               {readable(option)}
             </option>
           ))}
-        </select>
+        </OptionsSelect>
       </label>
       <label className="admin-field">
         Internal notes

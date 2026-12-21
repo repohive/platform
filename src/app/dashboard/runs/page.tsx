@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { OptionsSelect } from "@/components/OptionsSelect";
 import Link from "next/link";
 import { Play, RefreshCw, ShieldAlert } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
@@ -44,7 +45,9 @@ export default function OverviewPage() {
     setRepos(reposRes.data);
     setUsage(usageRes.data);
     setDemo(runsRes.demo || reposRes.demo || usageRes.demo);
-    if (!triggerRepo && reposRes.data[0]) setTriggerRepo(reposRes.data[0].id);
+    setTriggerRepo((current) =>
+      reposRes.data.some((repo) => repo.id === current) ? current : reposRes.data[0]?.id ?? ""
+    );
     setLoading(false);
   }
 
@@ -65,6 +68,7 @@ export default function OverviewPage() {
 
   async function handleTrigger(e: React.FormEvent) {
     e.preventDefault();
+    if (!triggerRepo || !ALL_AGENTS.includes(triggerAgent)) return;
     setTriggerMsg(null);
     try {
       const created = await triggerManualRun({
@@ -123,8 +127,11 @@ export default function OverviewPage() {
           className="mb-6 p-5 rounded-xl border border-line bg-surface grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
         >
           <div>
-            <label className="block text-xs text-muted mb-1">Repository</label>
-            <select
+            <label htmlFor="trigger-repo" className="block text-xs text-muted mb-1">Repository</label>
+            <OptionsSelect
+              optionCount={repos.length}
+              emptyLabel={loading ? "Loading repositories…" : "No repositories connected yet"}
+              id="trigger-repo"
               value={triggerRepo}
               onChange={(e) => setTriggerRepo(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
@@ -134,11 +141,14 @@ export default function OverviewPage() {
                   {r.full_name}
                 </option>
               ))}
-            </select>
+            </OptionsSelect>
           </div>
           <div>
-            <label className="block text-xs text-muted mb-1">Agent</label>
-            <select
+            <label htmlFor="trigger-agent" className="block text-xs text-muted mb-1">Agent</label>
+            <OptionsSelect
+              optionCount={ALL_AGENTS.length}
+              emptyLabel="No agents available"
+              id="trigger-agent"
               value={triggerAgent}
               onChange={(e) => setTriggerAgent(e.target.value as AgentName)}
               className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
@@ -148,7 +158,7 @@ export default function OverviewPage() {
                   {a}
                 </option>
               ))}
-            </select>
+            </OptionsSelect>
           </div>
           <div>
             <label className="block text-xs text-muted mb-1">Task / Prompt</label>
@@ -161,7 +171,8 @@ export default function OverviewPage() {
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-ok text-white hover:bg-ok-hover"
+            disabled={!triggerRepo || !ALL_AGENTS.includes(triggerAgent)}
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-ok text-white hover:bg-ok-hover disabled:opacity-60"
           >
             Start Workflow
           </button>
@@ -184,7 +195,10 @@ export default function OverviewPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <select
+        <OptionsSelect
+          optionCount={STATUSES.length}
+          emptyLabel="No statuses available"
+          aria-label="Filter by status"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
@@ -194,8 +208,11 @@ export default function OverviewPage() {
               {s || "All Statuses"}
             </option>
           ))}
-        </select>
-        <select
+        </OptionsSelect>
+        <OptionsSelect
+          optionCount={ALL_AGENTS.length}
+          emptyLabel="No agents available"
+          aria-label="Filter by agent"
           value={agentFilter}
           onChange={(e) => setAgentFilter(e.target.value)}
           className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
@@ -206,7 +223,7 @@ export default function OverviewPage() {
               {a}
             </option>
           ))}
-        </select>
+        </OptionsSelect>
       </div>
 
       <div className="rounded-xl border border-line bg-surface overflow-hidden">

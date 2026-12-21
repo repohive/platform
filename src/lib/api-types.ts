@@ -1020,6 +1020,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/setup/github-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Github Installations */
+        post: operations["sync_github_installations_api_v1_setup_github_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/setup/status": {
         parameters: {
             query?: never;
@@ -2306,8 +2323,18 @@ export interface components {
             /** Label */
             label: string;
         };
+        GithubSyncResponse: {
+            installations: number;
+            synced_repos: number;
+        };
         /** SetupStatusDTO */
         SetupStatusDTO: {
+            self_hosted?: boolean;
+            cloud_github_app_configured?: boolean;
+            github_install_url?: string | null;
+            github_installations?: Pick<components["schemas"]["InstallationDTO"], "id" | "github_id" | "account_login" | "suspended_at">[];
+            connected_repo_count?: number;
+            api_public_url?: string | null;
             /** Completed */
             completed: boolean;
             /** Github App Slug */
@@ -4814,6 +4841,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_github_installations_api_v1_setup_github_sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GithubSyncResponse"];
                 };
             };
         };

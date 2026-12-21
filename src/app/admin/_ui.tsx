@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { OptionsSelect } from "@/components/OptionsSelect";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { PageResult } from "@/lib/admin-api";
@@ -241,14 +242,20 @@ export function FilterSelect<V extends string>({
   return (
     <label className="admin-field">
       {label}
-      <select className="admin-input" value={value} onChange={(e) => onChange(e.target.value as V | "")}>
+      <OptionsSelect
+        optionCount={options.length}
+        emptyLabel={`No ${label.toLowerCase()} options available`}
+        className="admin-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value as V | "")}
+      >
         <option value="">All</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {readable(option)}
           </option>
         ))}
-      </select>
+      </OptionsSelect>
     </label>
   );
 }

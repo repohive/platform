@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { OptionsSelect } from "@/components/OptionsSelect";
 import {
   CheckCircle2,
   ExternalLink,
@@ -16,7 +17,9 @@ import {
   fetchRepos,
   fetchSetupStatus,
   fetchWorkspaceSettings,
+  isSelfHostedSetup,
   notifySetupUpdated,
+  syncGithubInstallations,
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
@@ -25,6 +28,7 @@ import {
   type SetupStatusDTO,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { Repository } from "@/lib/demo-data";
 
 type AgentId = "triage" | "fix" | "review" | "rebase" | "bump_deps" | "plan" | "build";
@@ -58,7 +62,19 @@ const BTN_PRIMARY = `${BTN_BASE} w-full sm:w-auto bg-accent text-white hover:bg-
 const ACTION_BAR = "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2";
 const ACTION_GROUP = "flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto";
 
+const INSTALL_ERRORS = new Map([
+  ["missing_session", "Your install session expired. Sign in and start the GitHub installation again."],
+  ["pending_approval", "Your installation request is pending. Ask a GitHub organization owner to approve it."],
+  ["installation_in_use", "This GitHub installation is already connected to another RepoHive workspace."],
+  ["github_api", "GitHub could not complete the installation. Please try again."],
+]);
+
+function repoCountLabel(count: number) {
+  return `${count} ${count === 1 ? "repository" : "repositories"}`;
+}
+
 export default function GuidedSetupPage() {
+  const { session } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
   const [settings, setSettings] = useState<WorkspaceSettingsDTO | null>(null);
@@ -66,9 +82,12 @@ export default function GuidedSetupPage() {
   const [banner, setBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Step 1: GitHub App Manifest + Manual
+  const [statusLoadFailed, setStatusLoadFailed] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  // Step 1: GitHub connection
   const [appName, setAppName] = useState("RepoHive Bot");
-  const [publicUrl, setPublicUrl] = useState("http://localhost:8000");
+  const [publicUrl, setPublicUrl] = useState<string | null>(null);
   const [manualAppId, setManualAppId] = useState("");
   const [manualSlug, setManualSlug] = useState("");
   const [manualPem, setManualPem] = useState("");
@@ -102,31 +121,73 @@ export default function GuidedSetupPage() {
   const [deploying, setDeploying] = useState(false);
   const [deployed, setDeployed] = useState<DeployBotsResponse | null>(null);
 
-  async function refreshAll() {
-    const [st, ws, rp] = await Promise.all([
-      fetchSetupStatus().catch(() => null),
-      fetchWorkspaceSettings().catch(() => null),
-      fetchRepos(),
-    ]);
+  async function refreshConnection() {
+    const [st, rp] = await Promise.all([fetchSetupStatus().catch(() => null), fetchRepos()]);
+    setStatus(st);
+    setStatusLoadFailed(!st);
     if (st) {
-      setStatus(st);
       notifySetupUpdated();
     }
+    setRepos(rp.data);
+    setSelectedRepoId((current) =>
+      rp.data.some((repo) => repo.id === current) ? current : rp.data[0]?.id ?? ""
+    );
+  }
+
+  async function refreshAll() {
+    const [, ws] = await Promise.all([
+      refreshConnection(),
+      fetchWorkspaceSettings().catch(() => null),
+    ]);
     if (ws) {
       setSettings(ws);
       setManualAppId(ws.github_app_id ?? "");
       setManualSlug(ws.github_app_slug ?? "");
       setDefaultModel(ws.default_model);
     }
-    setRepos(rp.data);
-    if (rp.data.length > 0 && !selectedRepoId) {
-      setSelectedRepoId(rp.data[0].id);
-    }
   }
 
   useEffect(() => {
+    const url = new URL(window.location.href);
+    const installError = url.searchParams.get("github_error");
+    if (installError !== null || url.searchParams.get("github_installed") === "1") {
+      if (installError !== null) {
+        setError(INSTALL_ERRORS.get(installError) ?? "Could not connect the GitHub App. Please try again.");
+      } else {
+        const count = url.searchParams.get("repos");
+        const summary = count && /^\d+$/.test(count) ? ` Synced ${repoCountLabel(Number(count))}.` : "";
+        setBanner(`GitHub App installed.${summary}`);
+      }
+      for (const key of ["github_error", "github_installed", "repos"]) url.searchParams.delete(key);
+      window.history.replaceState(null, "", url);
+    }
     void refreshAll();
   }, []);
+
+  async function handleSync() {
+    setSyncing(true);
+    setError(null);
+    setBanner(null);
+    try {
+      const result = await syncGithubInstallations();
+      await refreshConnection();
+      setBanner(`Synced ${repoCountLabel(result.synced_repos)} from GitHub.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sync repositories from GitHub.");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
+  const showInstall = status && (!selfHosted || Boolean(status.github_app_slug));
+  const installations = status?.github_installations ?? [];
+  const syncedRepos = status?.connected_repo_count ?? status?.repos_total ?? 0;
+  const installUrl = selfHosted && status?.github_app_slug
+    ? status.github_install_url || `https://github.com/apps/${encodeURIComponent(status.github_app_slug)}/installations/new`
+    : status?.cloud_github_app_configured !== false && status?.github_install_url;
+  const defaultPublicUrl = status?.api_public_url?.trim() || (typeof window !== "undefined" ? window.location.origin : "");
+  const manifestPublicUrl = publicUrl ?? defaultPublicUrl;
 
   async function handleManifestRegister() {
     setError(null);
@@ -134,7 +195,7 @@ export default function GuidedSetupPage() {
     try {
       const res = await createGithubManifest({
         app_name: appName.trim() || "RepoHive Bot",
-        public_url: publicUrl.trim() || undefined,
+        public_url: manifestPublicUrl.trim() || defaultPublicUrl,
       });
       setManifestPayload({ action_url: res.action_url, manifest_json: res.manifest_json });
       setBanner("GitHub App Manifest generated! Submitting to GitHub...");
@@ -247,9 +308,9 @@ export default function GuidedSetupPage() {
 
   async function generatePreviewAndAdvance() {
     setError(null);
+    if (!selectedRepoId) return;
     setStep(4);
     setActiveFileIdx(0);
-    if (!selectedRepoId) return;
     try {
       const res = await deployRepoBots(selectedRepoId, buildDeployPayload(true));
       setPreview(res);
@@ -348,6 +409,7 @@ export default function GuidedSetupPage() {
               type="button"
               role="tab"
               aria-selected={active}
+              disabled={t.id === 4 && !selectedRepoId}
               onClick={() => (t.id === 4 ? void generatePreviewAndAdvance() : setStep(t.id))}
               className={`text-left px-4 py-3 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
                 active
@@ -378,157 +440,188 @@ export default function GuidedSetupPage() {
 
       {/* STEP 1: Connect GitHub */}
       {step === 1 && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-5">
-            <div className="space-y-1">
-              <h2 className="font-semibold text-base text-ink">
-                Option A · RepoHive Cloud Install
-              </h2>
-              <p className="text-sm text-muted">
-                Install the hosted RepoHive GitHub App directly on your GitHub organization or
-                personal repositories.
-              </p>
+        <div className="space-y-6">
+          {!status && (
+            <div role="status" className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
+              {statusLoadFailed ? (
+                <>
+                  Could not load GitHub setup.{" "}
+                  <button type="button" className="underline" onClick={() => void refreshConnection()}>Try again</button>
+                </>
+              ) : "Loading GitHub setup…"}
             </div>
-            <a
-              href={`https://github.com/apps/${status?.github_app_slug || "repohive"}/installations/new`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-md bg-contrast text-contrast-fg text-sm font-medium hover:bg-contrast-hover"
-            >
-              Install GitHub App
-              <ExternalLink className="h-4 w-4" />
-            </a>
+          )}
+          {(showInstall || installations.length > 0) && (
+            <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
+              {showInstall && (
+                <>
+                  <h2 className="font-semibold text-base text-ink">Install RepoHive GitHub App</h2>
+                  <p className="text-sm text-muted">Choose which repositories RepoHive can access on your GitHub account or organization.</p>
+                  {installUrl ? (
+                    <a href={installUrl} className={BTN_PRIMARY}>Install GitHub App</a>
+                  ) : (
+                    <div className="space-y-2">
+                      <button type="button" disabled className={BTN_PRIMARY}>Install GitHub App</button>
+                      <p className="text-sm text-muted">GitHub App installation is unavailable. Contact your RepoHive administrator to configure the Cloud app.</p>
+                    </div>
+                  )}
+                </>
+              )}
+              {installations.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="text-sm font-medium">Connected GitHub accounts</h3>
+                  <ul className="list-disc pl-5 text-sm">
+                    {installations.map((installation) => (
+                      <li key={installation.id}>@{installation.account_login}{installation.suspended_at && " (suspended)"}</li>
+                    ))}
+                  </ul>
+                  <p className="text-sm text-muted">{repoCountLabel(syncedRepos)} synced</p>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <button type="button" disabled={syncing} onClick={handleSync} className={BTN_SECONDARY}>
+                      {syncing ? "Syncing repositories…" : "Sync repositories"}
+                    </button>
+                    <a href="https://github.com/settings/installations" className="text-sm underline">Manage access on GitHub</a>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
 
-            <div className="border-t border-stone pt-5 space-y-4">
-              <div className="space-y-1">
-                <h2 className="font-semibold text-base text-ink">
-                  Option B · Self-Hosted 1-Click GitHub App Manifest
-                </h2>
-                <p className="text-sm text-muted">
-                  Automatically registers a private GitHub App with the exact webhook URL and
-                  permissions, then encrypts and saves its PEM key &amp; webhook secret in Postgres.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {selfHosted && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
                 <div className="space-y-1">
-                  <label htmlFor="manifest-app-name" className="block text-xs font-medium text-ink">
-                    App name
-                  </label>
-                  <input
-                    id="manifest-app-name"
-                    value={appName}
-                    onChange={(e) => setAppName(e.target.value)}
-                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm"
-                  />
+                  <h2 className="font-semibold text-base text-ink">
+                    Option B · Self-Hosted 1-Click GitHub App Manifest
+                  </h2>
+                  <p className="text-sm text-muted">
+                    Automatically registers a private GitHub App with the exact webhook URL and
+                    permissions, then encrypts and saves its PEM key &amp; webhook secret in Postgres.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="manifest-app-name" className="block text-xs font-medium text-ink">
+                      App name
+                    </label>
+                    <input
+                      id="manifest-app-name"
+                      value={appName}
+                      onChange={(e) => setAppName(e.target.value)}
+                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="manifest-public-url" className="block text-xs font-medium text-ink">
+                      Public API URL
+                    </label>
+                    <input
+                      id="manifest-public-url"
+                      value={manifestPublicUrl}
+                      onChange={(e) => setPublicUrl(e.target.value)}
+                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleManifestRegister}
+                  className={BTN_PRIMARY}
+                >
+                  Register GitHub App via Manifest
+                </button>
+
+                {manifestPayload && (
+                  <form
+                    ref={manifestFormRef}
+                    action={manifestPayload.action_url}
+                    method="post"
+                    className="hidden"
+                  >
+                    <input type="hidden" name="manifest" value={manifestPayload.manifest_json} />
+                  </form>
+                )}
+              </section>
+
+              <form
+                onSubmit={handleSaveManualGithub}
+                className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4"
+              >
+                <div className="space-y-1">
+                  <h2 className="font-semibold text-base text-ink">
+                    Option C · Manual GitHub App Credentials
+                  </h2>
+                  <p className="text-sm text-muted">
+                    Already created a GitHub App? Paste its credentials here—stored encrypted via AES-GCM.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label htmlFor="gh-app-id" className="block text-xs font-medium">App ID</label>
+                    <input
+                      id="gh-app-id"
+                      value={manualAppId}
+                      onChange={(e) => setManualAppId(e.target.value)}
+                      placeholder="123456"
+                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="gh-app-slug" className="block text-xs font-medium">App Slug</label>
+                    <input
+                      id="gh-app-slug"
+                      value={manualSlug}
+                      onChange={(e) => setManualSlug(e.target.value)}
+                      placeholder="repohive-bot"
+                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="manifest-public-url" className="block text-xs font-medium text-ink">
-                    Public API URL
+                  <label htmlFor="gh-wh-secret" className="block text-xs font-medium">
+                    Webhook Secret{" "}
+                    {settings?.github_webhook_secret_configured && (
+                      <span className="font-mono text-ok">({settings.github_webhook_secret_hint})</span>
+                    )}
                   </label>
                   <input
-                    id="manifest-public-url"
-                    value={publicUrl}
-                    onChange={(e) => setPublicUrl(e.target.value)}
+                    id="gh-wh-secret"
+                    type="password"
+                    value={manualWebhookSecret}
+                    onChange={(e) => setManualWebhookSecret(e.target.value)}
+                    placeholder="whsec_..."
                     className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                   />
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleManifestRegister}
-                className={BTN_PRIMARY}
-              >
-                Register GitHub App via Manifest
-              </button>
-
-              {manifestPayload && (
-                <form
-                  ref={manifestFormRef}
-                  action={manifestPayload.action_url}
-                  method="post"
-                  className="hidden"
-                >
-                  <input type="hidden" name="manifest" value={manifestPayload.manifest_json} />
-                </form>
-              )}
+                <div className="space-y-1">
+                  <label htmlFor="gh-pem" className="block text-xs font-medium">
+                    Private Key PEM{" "}
+                    {settings?.github_private_key_configured && (
+                      <span className="font-mono text-ok">(configured)</span>
+                    )}
+                  </label>
+                  <textarea
+                    id="gh-pem"
+                    rows={4}
+                    value={manualPem}
+                    onChange={(e) => setManualPem(e.target.value)}
+                    placeholder="-----BEGIN RSA PRIVATE KEY-----"
+                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
+                  />
+                </div>
+                <div className={ACTION_BAR}>
+                  <button type="submit" className={BTN_SECONDARY}>
+                    Save GitHub credentials
+                  </button>
+                </div>
+              </form>
             </div>
-          </div>
-
-          <form
-            onSubmit={handleSaveManualGithub}
-            className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4"
-          >
-            <div className="space-y-1">
-              <h2 className="font-semibold text-base text-ink">
-                Option C · Manual GitHub App Credentials
-              </h2>
-              <p className="text-sm text-muted">
-                Already created a GitHub App? Paste its credentials here—stored encrypted via AES-GCM.
-              </p>
+          )}
+          {status && (
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setStep(2)} className={BTN_PRIMARY}>Next: LLM Keys →</button>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label htmlFor="gh-app-id" className="block text-xs font-medium">App ID</label>
-                <input
-                  id="gh-app-id"
-                  value={manualAppId}
-                  onChange={(e) => setManualAppId(e.target.value)}
-                  placeholder="123456"
-                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
-                />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="gh-app-slug" className="block text-xs font-medium">App Slug</label>
-                <input
-                  id="gh-app-slug"
-                  value={manualSlug}
-                  onChange={(e) => setManualSlug(e.target.value)}
-                  placeholder="repohive-bot"
-                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="gh-wh-secret" className="block text-xs font-medium">
-                Webhook Secret{" "}
-                {settings?.github_webhook_secret_configured && (
-                  <span className="font-mono text-ok">({settings.github_webhook_secret_hint})</span>
-                )}
-              </label>
-              <input
-                id="gh-wh-secret"
-                type="password"
-                value={manualWebhookSecret}
-                onChange={(e) => setManualWebhookSecret(e.target.value)}
-                placeholder="whsec_..."
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="gh-pem" className="block text-xs font-medium">
-                Private Key PEM{" "}
-                {settings?.github_private_key_configured && (
-                  <span className="font-mono text-ok">(configured)</span>
-                )}
-              </label>
-              <textarea
-                id="gh-pem"
-                rows={4}
-                value={manualPem}
-                onChange={(e) => setManualPem(e.target.value)}
-                placeholder="-----BEGIN RSA PRIVATE KEY-----"
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
-              />
-            </div>
-            <div className={ACTION_BAR}>
-              <button type="submit" className={BTN_SECONDARY}>
-                Save GitHub credentials
-              </button>
-              <button type="button" onClick={() => setStep(2)} className={BTN_PRIMARY}>
-                Next: LLM Keys →
-              </button>
-            </div>
-          </form>
+          )}
         </div>
       )}
 
@@ -678,7 +771,9 @@ export default function GuidedSetupPage() {
               <label htmlFor="select-repo" className="block text-sm font-medium">
                 Target repository
               </label>
-              <select
+              <OptionsSelect
+                optionCount={repos.length}
+                emptyLabel="No repositories connected yet"
                 id="select-repo"
                 value={selectedRepoId}
                 onChange={(e) => setSelectedRepoId(e.target.value)}
@@ -689,7 +784,7 @@ export default function GuidedSetupPage() {
                     {r.full_name} ({r.default_branch})
                   </option>
                 ))}
-              </select>
+              </OptionsSelect>
             </div>
 
             <div className="rounded-lg border border-panel bg-panel text-panel-fg p-4 flex items-center justify-between gap-4">
@@ -821,6 +916,7 @@ export default function GuidedSetupPage() {
             </button>
             <button
               type="button"
+              disabled={!selectedRepoId}
               onClick={() => void generatePreviewAndAdvance()}
               className={BTN_PRIMARY}
             >

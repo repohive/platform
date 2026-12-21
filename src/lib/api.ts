@@ -60,33 +60,14 @@ export interface UserDTO {
 type TenantResponse = components["schemas"]["TenantDTO"];
 export type TenantDTO = Omit<TenantResponse, "suspended"> & { suspended?: boolean };
 
-export interface SetupStepDTO {
-  key: string;
-  label: string;
-  done: boolean;
-  detail: string;
-}
+export type SetupStepDTO = components["schemas"]["SetupStepDTO"];
+export type SetupItemDTO = components["schemas"]["SetupItemDTO"];
+type SetupStatusResponse = components["schemas"]["SetupStatusDTO"];
+export type SetupStatusDTO = Omit<SetupStatusResponse, "items"> & { items?: SetupItemDTO[] };
 
-export interface SetupItemDTO {
-  key: string;
-  label: string;
-  configured: boolean;
-  detail: string;
-  href: string;
-}
-
-export interface SetupStatusDTO {
-  github_connected: boolean;
-  github_app_slug?: string | null;
-  llm_configured: boolean;
-  llm_mode: string;
-  repos_total: number;
-  repos_activated: number;
-  self_dogfood_active: boolean;
-  self_dogfood_repo?: string | null;
-  completed: boolean;
-  steps: SetupStepDTO[];
-  items?: SetupItemDTO[];
+export function isSelfHostedSetup(status: SetupStatusDTO, tenantMode?: TenantDTO["mode"]): boolean {
+  // Older setup endpoints only identify the deployment mode in the authenticated session.
+  return status.self_hosted ?? (tenantMode === "SELF_HOSTED");
 }
 
 export const SETUP_UPDATED_EVENT = "repohive:setup-updated";
@@ -266,6 +247,10 @@ export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
 
 export async function fetchSetupStatus(): Promise<SetupStatusDTO> {
   return requestJson<SetupStatusDTO>("/api/v1/setup/status");
+}
+
+export async function syncGithubInstallations(): Promise<components["schemas"]["GithubSyncResponse"]> {
+  return requestJson("/api/v1/setup/github-sync", { method: "POST" });
 }
 
 export async function createGithubManifest(payload: {

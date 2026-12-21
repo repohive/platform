@@ -1,15 +1,19 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  fetchSetupStatus,
   fetchWorkspaceSettings,
+  isSelfHostedSetup,
   notifySetupUpdated,
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
   updateRuntimeSettings,
   type LlmTestResponse,
+  type SetupStatusDTO,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -30,6 +34,7 @@ function WorkspaceSettingsContent() {
   const searchParams = useSearchParams();
   const { session, logout } = useAuth();
   const [tab, setTab] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
+  const [status, setStatus] = useState<SetupStatusDTO | null>(null);
   const [ws, setWs] = useState<WorkspaceSettingsDTO | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +64,9 @@ function WorkspaceSettingsContent() {
   }, [searchParams]);
 
   useEffect(() => {
+    void fetchSetupStatus()
+      .then(setStatus)
+      .catch(() => setError("Could not load GitHub setup status."));
     void fetchWorkspaceSettings()
       .then((data) => {
         setWs(data);
@@ -146,6 +154,8 @@ function WorkspaceSettingsContent() {
     }
   }
 
+  const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
+
   const TABS: Array<{ id: TabId; label: string }> = [
     { id: "account", label: "Account & Workspace" },
     { id: "github", label: "GitHub App & Webhooks" },
@@ -160,7 +170,7 @@ function WorkspaceSettingsContent() {
         <p className="font-mono text-xs text-muted">Workspace Settings</p>
         <h1 className="font-display text-4xl text-ink">Configuration &amp; Secrets</h1>
         <p className="text-sm text-muted">
-          Workspace credentials (GitHub App & LLM API keys) are configured exclusively here in the UI — never via server .env files — and stored with tenant-bound AES-GCM encryption.
+          Manage your workspace connections, encrypted LLM keys, and sandbox runtime.
         </p>
       </header>
 
@@ -222,7 +232,13 @@ function WorkspaceSettingsContent() {
         </div>
       )}
 
-      {tab === "github" && (
+      {tab === "github" && !selfHosted && (
+        <div className="rounded-xl border border-line bg-surface p-6 space-y-2">
+          <h2 className="font-semibold">GitHub App</h2>
+          <Link href="/dashboard/setup" className="text-sm underline">Manage your GitHub connection in guided setup</Link>
+        </div>
+      )}
+      {tab === "github" && selfHosted && (
         <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-base">GitHub App &amp; Webhook Health</h2>
