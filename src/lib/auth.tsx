@@ -1,10 +1,12 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { isAdminHost, isSuperAdmin } from "./host";
 import { usePathname, useRouter } from "next/navigation";
 import {
   authLogout,
   authMe,
+  setStoredToken,
   type AuthResponseDTO,
 } from "./api";
 
@@ -12,7 +14,8 @@ interface AuthContextValue {
   session: AuthResponseDTO | null;
   loading: boolean;
   refresh: () => Promise<AuthResponseDTO | null>;
-  setSession: (next: AuthResponseDTO | null) => void;
+  forbidden: boolean;
+  acceptSession: (next: AuthResponseDTO) => Promise<AuthResponseDTO | null>;
   logout: () => Promise<void>;
 }
 
@@ -22,20 +25,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthResponseDTO | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [forbidden, setForbidden] = useState(false);
+
+  const acceptSession = useCallback(async (next: AuthResponseDTO) => {
+    if (isAdminHost(window.location.hostname) && !isSuperAdmin(next)) {
+      setSession(null);
+      setForbidden(true);
+      await authLogout();
+      return null;
+    }
+    setForbidden(false);
+    setSession(next);
+    return next;
+  }, []);
+
   const refresh = useCallback(async () => {
     try {
       const me = await authMe();
-      setSession(me);
-      return me;
+      return await acceptSession(me);
     } catch {
       setSession(null);
       return null;
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [acceptSession]);
 
   useEffect(() => {
+    if (isAdminHost(window.location.hostname) && window.location.pathname === "/login" &&
+        new URLSearchParams(window.location.search).get("error") === "forbidden") {
+      setStoredToken(null);
+    }
     void refresh();
   }, [refresh]);
 
@@ -45,7 +65,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ session, loading, refresh, setSession, logout }}>
+    <AuthContext.Provider value={{ session, loading, forbidden, refresh, acceptSession, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -58,16 +78,16 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth();
+  const { session, loading, forbidden } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !session) {
       const next = encodeURIComponent((pathname || "/dashboard") + window.location.search);
-      router.replace(`/login?next=${next}`);
+      router.replace(forbidden ? "/login?error=forbidden" : `/login?next=${next}`);
     }
-  }, [loading, session, router, pathname]);
+  }, [loading, session, forbidden, router, pathname]);
 
   if (loading) {
     return (

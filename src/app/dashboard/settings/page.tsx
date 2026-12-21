@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   fetchSetupStatus,
   fetchWorkspaceSettings,
+  githubInstallUrl,
   isSelfHostedSetup,
+  syncGithubInstallations,
   notifySetupUpdated,
   testLlmSettings,
   updateGithubSettings,
@@ -40,6 +41,7 @@ function WorkspaceSettingsContent() {
   const [error, setError] = useState<string | null>(null);
 
   // GitHub
+  const [syncing, setSyncing] = useState(false);
   const [appId, setAppId] = useState("");
   const [appSlug, setAppSlug] = useState("");
   const [pem, setPem] = useState("");
@@ -79,6 +81,22 @@ function WorkspaceSettingsContent() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load settings"));
   }, []);
+
+  async function syncRepositories() {
+    setSyncing(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await syncGithubInstallations();
+      notifySetupUpdated();
+      setStatus(await fetchSetupStatus());
+      setNotice(`Synced ${result.synced_repos} ${result.synced_repos === 1 ? "repository" : "repositories"} from GitHub.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not sync GitHub repositories.");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function saveGithub(e: React.FormEvent) {
     e.preventDefault();
@@ -144,8 +162,9 @@ function WorkspaceSettingsContent() {
   async function runLlmTest() {
     setLlmTest(null);
     try {
+      const prefix = defaultModel.split("/")[0];
       const res = await testLlmSettings({
-        provider: "openai",
+        provider: prefix === "anthropic" || prefix === "openrouter" ? prefix : "openai",
         model: defaultModel,
       });
       setLlmTest(res);
@@ -155,6 +174,9 @@ function WorkspaceSettingsContent() {
   }
 
   const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
+
+  const installations = status?.github_installations ?? [];
+  const installUrl = status && githubInstallUrl(status, Boolean(selfHosted));
 
   const TABS: Array<{ id: TabId; label: string }> = [
     { id: "account", label: "Account & Workspace" },
@@ -167,8 +189,7 @@ function WorkspaceSettingsContent() {
   return (
     <div className="space-y-8">
       <header className="space-y-2 border-b border-line pb-6">
-        <p className="font-mono text-xs text-muted">Workspace Settings</p>
-        <h1 className="font-display text-4xl text-ink">Configuration &amp; Secrets</h1>
+        <h1 className="font-display text-4xl text-ink">Workspace settings</h1>
         <p className="text-sm text-muted">
           Manage your workspace connections, encrypted LLM keys, and sandbox runtime.
         </p>
@@ -232,11 +253,39 @@ function WorkspaceSettingsContent() {
         </div>
       )}
 
-      {tab === "github" && !selfHosted && (
-        <div className="rounded-xl border border-line bg-surface p-6 space-y-2">
-          <h2 className="font-semibold">GitHub App</h2>
-          <Link href="/dashboard/setup" className="text-sm underline">Manage your GitHub connection in guided setup</Link>
-        </div>
+      {tab === "github" && (
+        <section className="rounded-xl border border-line bg-surface p-6 space-y-4">
+          <h2 className="font-semibold">GitHub installations</h2>
+          {status ? (
+            <>
+              {installations.length ? (
+                <ul className="divide-y divide-line text-sm">
+                  {installations.map((installation) => (
+                    <li key={installation.id} className="flex items-center justify-between gap-3 py-2">
+                      <span className="font-medium">@{installation.account_login}</span>
+                      <span className={installation.suspended_at ? "text-warn-deep" : "text-ok"}>
+                        {installation.suspended_at ? "Suspended" : "Connected"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sm text-muted">No GitHub installations connected.</p>}
+              <p className="text-sm text-muted">Connected repositories · {status.connected_repo_count ?? status.repos_total}</p>
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                {installUrl && <a href={installUrl} className="rounded-md bg-contrast px-4 py-2 text-contrast-fg">Install GitHub App</a>}
+                {installations.length > 0 && (
+                  <>
+                    <button type="button" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} className="rounded-md border border-line-strong px-4 py-2 disabled:opacity-60">
+                      {syncing ? "Syncing repositories…" : "Sync repositories"}
+                    </button>
+                    <a href="https://github.com/settings/installations" className="underline">Manage access on GitHub</a>
+                  </>
+                )}
+              </div>
+              {!installUrl && !selfHosted && <p className="text-sm text-muted">Contact your administrator to configure the Cloud GitHub App.</p>}
+            </>
+          ) : <p className="text-sm text-muted">{error ? "Installation status unavailable." : "Loading GitHub installations…"}</p>}
+        </section>
       )}
       {tab === "github" && selfHosted && (
         <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
@@ -320,7 +369,7 @@ function WorkspaceSettingsContent() {
             </button>
           </div>
           {llmTest && (
-            <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-xs text-ok">
+            <div role="status" className={`rounded-lg border px-4 py-2.5 text-xs ${llmTest.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-accent/40 bg-accent/10 text-accent-deep"}`}>
               [{llmTest.latency_ms}ms] {llmTest.message}
             </div>
           )}
@@ -346,6 +395,7 @@ function WorkspaceSettingsContent() {
             </div>
           </div>
 
+          <p className="text-sm text-muted">Enter a replacement key to rotate it. Leave a field blank to keep its saved key.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-openai" className="block text-xs font-medium">

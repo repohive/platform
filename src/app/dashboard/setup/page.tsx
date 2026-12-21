@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { OptionsSelect } from "@/components/OptionsSelect";
 import {
   CheckCircle2,
@@ -17,9 +19,9 @@ import {
   fetchRepos,
   fetchSetupStatus,
   fetchWorkspaceSettings,
+  githubInstallUrl,
   isSelfHostedSetup,
   notifySetupUpdated,
-  syncGithubInstallations,
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
@@ -31,6 +33,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import type { Repository } from "@/lib/demo-data";
 
+type SetupStep = "github" | "llm" | "repos";
 type AgentId = "triage" | "fix" | "review" | "rebase" | "bump_deps" | "plan" | "build";
 type StackPreset = "python-uv" | "node-pnpm" | "go" | "rust" | "custom";
 
@@ -66,6 +69,12 @@ const INSTALL_ERRORS = new Map([
   ["missing_session", "Your install session expired. Sign in and start the GitHub installation again."],
   ["pending_approval", "Your installation request is pending. Ask a GitHub organization owner to approve it."],
   ["installation_in_use", "This GitHub installation is already connected to another RepoHive workspace."],
+  ["workspace_mismatch", "This installation was started in another workspace. Sign in to that workspace and try again."],
+  ["install_oauth_unconfigured", "Contact your RepoHive administrator to configure GitHub App user authorization, then retry the installation."],
+  ["install_oauth_failed", "GitHub could not authorize this installation. Restart the installation and approve the authorization request."],
+  ["installation_access_denied", "Your GitHub account does not have access to this installation. Use an account with installation access."],
+  ["install_oauth_required", "Organization installations require GitHub user authorization. Ask your administrator to enable authorization during installation."],
+  ["github_login_required", "Sign in with the GitHub account that owns this personal installation, then try again."],
   ["github_api", "GitHub could not complete the installation. Please try again."],
 ]);
 
@@ -73,9 +82,11 @@ function repoCountLabel(count: number) {
   return `${count} ${count === 1 ? "repository" : "repositories"}`;
 }
 
-export default function GuidedSetupPage() {
+function GuidedSetup() {
   const { session } = useAuth();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const params = useSearchParams();
+  const requestedStep = params.get("step");
+  const requestedRepo = params.get("repo");
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
   const [settings, setSettings] = useState<WorkspaceSettingsDTO | null>(null);
   const [repos, setRepos] = useState<Repository[]>([]);
@@ -83,7 +94,6 @@ export default function GuidedSetupPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [statusLoadFailed, setStatusLoadFailed] = useState(false);
-  const [syncing, setSyncing] = useState(false);
 
   // Step 1: GitHub connection
   const [appName, setAppName] = useState("RepoHive Bot");
@@ -115,7 +125,8 @@ export default function GuidedSetupPage() {
   const [autoMergePaths, setAutoMergePaths] = useState("docs/**, tests/**");
   const [selfDogfood, setSelfDogfood] = useState(true);
 
-  // Step 4: Preview & Deploy
+  // Preview and deploy within the repository step.
+  const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<DeployBotsResponse | null>(null);
   const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [deploying, setDeploying] = useState(false);
@@ -128,10 +139,14 @@ export default function GuidedSetupPage() {
     if (st) {
       notifySetupUpdated();
     }
-    setRepos(rp.data);
-    setSelectedRepoId((current) =>
-      rp.data.some((repo) => repo.id === current) ? current : rp.data[0]?.id ?? ""
-    );
+    const available = rp.demo ? [] : rp.data;
+    setRepos(available);
+    setSelectedRepoId((current) => {
+      const selected = available.find((repo) => repo.id === current)
+        ?? available.find((repo) => repo.id === requestedRepo)
+        ?? available[0];
+      return selected?.id ?? "";
+    });
   }
 
   async function refreshAll() {
@@ -164,28 +179,22 @@ export default function GuidedSetupPage() {
     void refreshAll();
   }, []);
 
-  async function handleSync() {
-    setSyncing(true);
-    setError(null);
-    setBanner(null);
-    try {
-      const result = await syncGithubInstallations();
-      await refreshConnection();
-      setBanner(`Synced ${repoCountLabel(result.synced_repos)} from GitHub.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sync repositories from GitHub.");
-    } finally {
-      setSyncing(false);
-    }
+  const nextIncompleteStep = !status?.github_connected ? "github" : !status.llm_configured ? "llm" : "repos";
+  const step = requestedStep === "github" || requestedStep === "llm" || requestedStep === "repos"
+    ? requestedStep : nextIncompleteStep;
+
+  function setStep(next: SetupStep) {
+    setPreview(null);
+    setDeployed(null);
+    const url = new URL(window.location.href);
+    url.searchParams.set("step", next);
+    window.history.pushState(null, "", url);
   }
 
   const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
   const showInstall = status && (!selfHosted || Boolean(status.github_app_slug));
   const installations = status?.github_installations ?? [];
-  const syncedRepos = status?.connected_repo_count ?? status?.repos_total ?? 0;
-  const installUrl = selfHosted && status?.github_app_slug
-    ? status.github_install_url || `https://github.com/apps/${encodeURIComponent(status.github_app_slug)}/installations/new`
-    : status?.cloud_github_app_configured !== false && status?.github_install_url;
+  const installUrl = status && githubInstallUrl(status, Boolean(selfHosted));
   const defaultPublicUrl = status?.api_public_url?.trim() || (typeof window !== "undefined" ? window.location.origin : "");
   const manifestPublicUrl = publicUrl ?? defaultPublicUrl;
 
@@ -236,7 +245,7 @@ export default function GuidedSetupPage() {
       const updated = await updateLlmSettings({
         llm_mode: llmMode,
         default_model: defaultModel,
-        fallback_models: [],
+        fallback_models: settings?.fallback_models ?? [],
         openai_api_key: openaiKey || undefined,
         anthropic_api_key: anthropicKey || undefined,
         openrouter_api_key: openrouterKey || undefined,
@@ -246,6 +255,9 @@ export default function GuidedSetupPage() {
       setAnthropicKey("");
       setOpenrouterKey("");
       setBanner("LLM routing and encrypted keys saved.");
+      if (status?.github_connected && (updated.openai_configured || updated.anthropic_configured || updated.openrouter_configured)) {
+        setStep("repos");
+      }
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save LLM settings");
@@ -306,55 +318,18 @@ export default function GuidedSetupPage() {
     };
   }
 
-  async function generatePreviewAndAdvance() {
+  async function generatePreview() {
     setError(null);
     if (!selectedRepoId) return;
-    setStep(4);
+    setPreviewing(true);
     setActiveFileIdx(0);
     try {
       const res = await deployRepoBots(selectedRepoId, buildDeployPayload(true));
       setPreview(res);
-    } catch {
-      // Fallback local client-side preview if using sample repo without DB row
-      const cmds = verifyCommands.split("\n").map((s) => s.trim()).filter(Boolean);
-      const policyObj = {
-        version: 1,
-        verify: { commands: cmds, timeoutSec: 900 },
-        agents: Object.fromEntries(
-          enabledAgents.map((a) => [
-            a,
-            {
-              enabled: true,
-              allow: allowPaths.split(",").map((s) => s.trim()).filter(Boolean),
-              deny: denyPaths.split(",").map((s) => s.trim()).filter(Boolean),
-              autoMerge:
-                autoMerge && (a === "review" || a === "rebase")
-                  ? { authors: "maintainers", paths: autoMergePaths.split(",").map((s) => s.trim()).filter(Boolean) }
-                  : false,
-            },
-          ])
-        ),
-      };
-      const envObj = { baseImage: "python:3.12-slim", timeoutSeconds: 900 };
-      setPreview({
-        repo_id: selectedRepoId,
-        full_name: repos.find((r) => r.id === selectedRepoId)?.full_name ?? "imTusharsingh/repohive",
-        dry_run: true,
-        status: "preview",
-        branch: "repohive/setup-agents",
-        self_dogfood: selfDogfood,
-        policy: policyObj,
-        environment: envObj,
-        files: [
-          { path: ".agents/policy.json", content: JSON.stringify(policyObj, null, 2) + "\n" },
-          { path: ".agents/environment.json", content: JSON.stringify(envObj, null, 2) + "\n" },
-          ...enabledAgents.map((a) => ({
-            path: `.agents/skills/${a}.md`,
-            content: `# ${a} Agent\n\nConfigured via RepoHive Guided Setup Wizard.\n`,
-          })),
-        ],
-        message: "Preview generated.",
-      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not preview the repository configuration.");
+    } finally {
+      setPreviewing(false);
     }
   }
 
@@ -365,6 +340,7 @@ export default function GuidedSetupPage() {
     try {
       const res = await deployRepoBots(selectedRepoId, buildDeployPayload(false));
       setDeployed(res);
+      window.history.replaceState(null, "", "/dashboard/setup");
       setBanner(res.message);
       await refreshAll();
     } catch (err) {
@@ -378,28 +354,43 @@ export default function GuidedSetupPage() {
     }
   }
 
-  const STEP_TABS: Array<{ id: 1 | 2 | 3 | 4; label: string; icon: React.ComponentType<{ className?: string }>; done?: boolean }> = [
-    { id: 1, label: "1. Connect GitHub", icon: GitBranch, done: status?.github_connected },
-    { id: 2, label: "2. LLM / BYOK", icon: KeyRound, done: status?.llm_configured },
-    { id: 3, label: "3. Repos & Bots", icon: ShieldCheck, done: (status?.repos_activated ?? 0) > 0 },
-    { id: 4, label: "4. Preview & Deploy", icon: Rocket, done: Boolean(deployed) },
+  const STEP_TABS: Array<{ id: SetupStep; label: string; icon: React.ComponentType<{ className?: string }>; done?: boolean }> = [
+    { id: "github", label: "1. Connect GitHub", icon: GitBranch, done: status?.github_connected },
+    { id: "llm", label: "2. LLM / BYOK", icon: KeyRound, done: status?.llm_configured },
+    { id: "repos", label: "3. Repos & Bots", icon: ShieldCheck, done: (status?.repos_activated ?? 0) > 0 },
   ];
+
+  if (status?.completed && requestedStep !== "repos") {
+    return (
+      <section className="max-w-2xl space-y-4 rounded-xl border border-line bg-surface p-6 sm:p-8">
+        <CheckCircle2 className="h-7 w-7 text-ok" aria-hidden="true" />
+        <h1 className="font-display text-4xl">Setup complete</h1>
+        <p className="text-sm text-muted">GitHub is connected and your LLM key is configured. Active repositories · {status.repos_activated}</p>
+        {banner && <p role="status" className="text-sm text-ok">{banner}</p>}
+        {error && <p role="alert" className="text-sm text-accent-deep">{error}</p>}
+        {deployed?.pr_url && <a href={deployed.pr_url} className="block text-sm underline">View setup pull request</a>}
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/dashboard/settings" className={BTN_PRIMARY}>Workspace settings</Link>
+          <button type="button" onClick={() => setStep("repos")} className="text-sm underline">Deploy bots to a repository</button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="space-y-8">
       <header className="space-y-2 border-b border-line pb-6">
         <p className="font-mono text-xs text-muted">Guided Setup Wizard</p>
         <h1 className="font-display text-4xl text-ink">
-          Activate RepoHive bots without touching .env
+          Set up your workspace
         </h1>
         <p className="text-sm text-muted max-w-2xl">
-          Connect GitHub, encrypt your LLM keys, pick your repositories (including 1-click
-          self-dogfooding), and open a validated <code className="font-mono text-xs">.agents/</code> setup PR.
+          Connect the GitHub App, add a provider key, and deploy bots to your first repository.
         </p>
       </header>
 
       {/* Stepper */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" role="tablist" aria-label="Setup steps">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="tablist" aria-label="Setup steps">
         {STEP_TABS.map((t) => {
           const Icon = t.icon;
           const active = step === t.id;
@@ -409,8 +400,8 @@ export default function GuidedSetupPage() {
               type="button"
               role="tab"
               aria-selected={active}
-              disabled={t.id === 4 && !selectedRepoId}
-              onClick={() => (t.id === 4 ? void generatePreviewAndAdvance() : setStep(t.id))}
+              disabled={previewing || deploying}
+              onClick={() => setStep(t.id)}
               className={`text-left px-4 py-3 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
                 active
                   ? "bg-contrast text-contrast-fg border-contrast"
@@ -439,7 +430,7 @@ export default function GuidedSetupPage() {
       )}
 
       {/* STEP 1: Connect GitHub */}
-      {step === 1 && (
+      {step === "github" && (
         <div className="space-y-6">
           {!status && (
             <div role="status" className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
@@ -475,13 +466,7 @@ export default function GuidedSetupPage() {
                       <li key={installation.id}>@{installation.account_login}{installation.suspended_at && " (suspended)"}</li>
                     ))}
                   </ul>
-                  <p className="text-sm text-muted">{repoCountLabel(syncedRepos)} synced</p>
-                  <div className="flex flex-wrap items-center gap-4">
-                    <button type="button" disabled={syncing} onClick={handleSync} className={BTN_SECONDARY}>
-                      {syncing ? "Syncing repositories…" : "Sync repositories"}
-                    </button>
-                    <a href="https://github.com/settings/installations" className="text-sm underline">Manage access on GitHub</a>
-                  </div>
+                  <Link href="/dashboard/settings?tab=github" className="text-sm underline">Manage installations and sync repositories</Link>
                 </div>
               )}
             </section>
@@ -619,14 +604,14 @@ export default function GuidedSetupPage() {
           )}
           {status && (
             <div className="flex justify-end">
-              <button type="button" onClick={() => setStep(2)} className={BTN_PRIMARY}>Next: LLM Keys →</button>
+              <button type="button" onClick={() => setStep("llm")} className={BTN_PRIMARY}>Next: LLM Keys →</button>
             </div>
           )}
         </div>
       )}
 
       {/* STEP 2: LLM / BYOK */}
-      {step === 2 && (
+      {step === "llm" && (
         <form
           onSubmit={handleSaveLlm}
           className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6"
@@ -748,14 +733,14 @@ export default function GuidedSetupPage() {
           )}
 
           <div className={ACTION_BAR}>
-            <button type="button" onClick={() => setStep(1)} className={BTN_BACK}>
+            <button type="button" onClick={() => setStep("github")} className={BTN_BACK}>
               ← Back
             </button>
             <div className={ACTION_GROUP}>
               <button type="submit" className={BTN_SECONDARY}>
                 Save LLM settings
               </button>
-              <button type="button" onClick={() => setStep(3)} className={BTN_PRIMARY}>
+              <button type="button" onClick={() => setStep("repos")} className={BTN_PRIMARY}>
                 Next: Repos &amp; Bots →
               </button>
             </div>
@@ -764,8 +749,8 @@ export default function GuidedSetupPage() {
       )}
 
       {/* STEP 3: Repos, Bots & Guardrails */}
-      {step === 3 && (
-        <div className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
+      {step === "repos" && !preview && (
+        <fieldset disabled={previewing} className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label htmlFor="select-repo" className="block text-sm font-medium">
@@ -911,23 +896,23 @@ export default function GuidedSetupPage() {
           </div>
 
           <div className={ACTION_BAR}>
-            <button type="button" onClick={() => setStep(2)} className={BTN_BACK}>
+            <button type="button" onClick={() => setStep("llm")} className={BTN_BACK}>
               ← Back
             </button>
             <button
               type="button"
-              disabled={!selectedRepoId}
-              onClick={() => void generatePreviewAndAdvance()}
+              disabled={!selectedRepoId || previewing}
+              onClick={() => void generatePreview()}
               className={BTN_PRIMARY}
             >
-              Preview .agents/ files →
+              {previewing ? "Generating preview…" : "Preview .agents/ files →"}
             </button>
           </div>
-        </div>
+        </fieldset>
       )}
 
-      {/* STEP 4: Preview & Deploy */}
-      {step === 4 && (
+      {/* Review the repository configuration before deployment. */}
+      {step === "repos" && preview && (
         <div className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone pb-4">
             <div>
@@ -993,12 +978,20 @@ export default function GuidedSetupPage() {
           )}
 
           <div className={ACTION_BAR}>
-            <button type="button" onClick={() => setStep(3)} className={BTN_BACK}>
+            <button type="button" disabled={deploying} onClick={() => setPreview(null)} className={BTN_BACK}>
               ← Edit guardrails
             </button>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function GuidedSetupPage() {
+  return (
+    <Suspense fallback={<p role="status">Loading setup…</p>}>
+      <GuidedSetup />
+    </Suspense>
   );
 }

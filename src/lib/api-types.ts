@@ -466,6 +466,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/install/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Github Install Callback */
+        get: operations["github_install_callback_api_v1_github_install_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -1029,8 +1046,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sync Github Installations */
-        post: operations["sync_github_installations_api_v1_setup_github_sync_post"];
+        /** Github Sync */
+        post: operations["github_sync_api_v1_setup_github_sync_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1411,7 +1428,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "duplicate" | "synced" | "ignored";
+            status: "queued" | "duplicate" | "synced" | "ignored" | "ignored_unlinked";
         };
         /** DeployBotsRequest */
         DeployBotsRequest: {
@@ -1585,6 +1602,13 @@ export interface components {
             /** Github Webhook Secret */
             github_webhook_secret?: string | null;
         };
+        /** GitHubSyncResult */
+        GitHubSyncResult: {
+            /** Installations */
+            installations: number;
+            /** Synced Repos */
+            synced_repos: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1621,6 +1645,20 @@ export interface components {
              * Format: uuid
              */
             tenant_id: string;
+        };
+        /** InstallationSummaryDTO */
+        InstallationSummaryDTO: {
+            /** Account Login */
+            account_login: string;
+            /** Github Id */
+            github_id: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Suspended At */
+            suspended_at?: string | null;
         };
         /** KillSwitchInput */
         KillSwitchInput: {
@@ -2323,24 +2361,26 @@ export interface components {
             /** Label */
             label: string;
         };
-        GithubSyncResponse: {
-            installations: number;
-            synced_repos: number;
-        };
         /** SetupStatusDTO */
         SetupStatusDTO: {
-            self_hosted?: boolean;
-            cloud_github_app_configured?: boolean;
-            github_install_url?: string | null;
-            github_installations?: Pick<components["schemas"]["InstallationDTO"], "id" | "github_id" | "account_login" | "suspended_at">[];
-            connected_repo_count?: number;
-            api_public_url?: string | null;
+            /** Api Public Url */
+            api_public_url: string;
+            /** Cloud Github App Configured */
+            cloud_github_app_configured: boolean;
             /** Completed */
             completed: boolean;
+            /** Connected Repo Count */
+            connected_repo_count: number;
             /** Github App Slug */
             github_app_slug?: string | null;
+            /** Github Configured */
+            github_configured: boolean;
             /** Github Connected */
             github_connected: boolean;
+            /** Github Install Url */
+            github_install_url: string | null;
+            /** Github Installations */
+            github_installations: components["schemas"]["InstallationSummaryDTO"][];
             /**
              * Items
              * @default []
@@ -2358,6 +2398,8 @@ export interface components {
             self_dogfood_active: boolean;
             /** Self Dogfood Repo */
             self_dogfood_repo?: string | null;
+            /** Self Hosted */
+            self_hosted: boolean;
             /** Steps */
             steps: components["schemas"]["SetupStepDTO"][];
         };
@@ -3187,6 +3229,7 @@ export interface operations {
         parameters: {
             query?: {
                 next_path?: string;
+                return_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -3630,6 +3673,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResolvedFeatureDTO"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_install_callback_api_v1_github_install_callback_get: {
+        parameters: {
+            query: {
+                installation_id: number;
+                setup_action?: string;
+                state?: string | null;
+                code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4845,7 +4920,7 @@ export interface operations {
             };
         };
     };
-    sync_github_installations_api_v1_setup_github_sync_post: {
+    github_sync_api_v1_setup_github_sync_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4860,7 +4935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GithubSyncResponse"];
+                    "application/json": components["schemas"]["GitHubSyncResult"];
                 };
             };
         };

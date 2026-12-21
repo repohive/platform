@@ -24,21 +24,71 @@
 
 Logged-in control plane for **RepoHive** built with Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS).
 
-## Routes
-- `/` → redirects to `/dashboard`
-- `/login`, `/signup` — authentication
-- `/dashboard` — workspace overview & Hive controls
-- `/dashboard/setup` — 1-click GitHub App Manifest & repository onboarding wizard
-- `/dashboard/repos`, `/dashboard/runs`, `/dashboard/runs/[id]`, `/dashboard/plans`
-- `/dashboard/logs`, `/dashboard/rollbacks`, `/dashboard/approvals`
-- `/dashboard/billing`, `/dashboard/settings`
+## Workspace and operator hosts
 
-## Same-Origin API Proxy
-`next.config.ts` proxies `/api/:path*` to `API_INTERNAL_URL` (default `http://api:8000`), while `NEXT_PUBLIC_API_URL` defaults to `""` so HTTP-only session cookies and GitHub webhooks operate cleanly under `https://platform.repohive.stashdev.com`.
+Both hosts serve the same Next.js build. Configure DNS and TLS for both and preserve the original `Host` header at the reverse proxy.
 
-## Local Development
+| Host | Entry points and access |
+| --- | --- |
+| `platform.repohive.stashdev.com` | `/` opens `/dashboard`. Workspace members sign in at `/login` or register at `/signup`. |
+| `admin.repohive.stashdev.com` | `/` and workspace pages redirect to `/admin`. The operator login at `/login` accepts email or GitHub and has no registration link. `/signup` redirects to `/login`. |
+
+The `admin.` host serves the operator console, sign-in page, framework assets, and API proxy. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator session on this host triggers Core logout and displays **403 — Not an authorized super-admin**. When the hosts share a session, this also revokes that session on the workspace host.
+
+## Setup and Settings
+
+1. In `/dashboard/setup`, connect GitHub and choose which repositories the app can access. **Cloud** uses the operator-configured GitHub App. **Self-Hosted** also supports registering a private app via Manifest or entering its credentials manually.
+2. Add an OpenAI, Anthropic, or OpenRouter BYOK key and select a default model.
+3. Select a synced repository, configure agents and guardrails, preview the generated files, then deploy. Active Repos also provides per-repository access to this step.
+
+When Core reports GitHub connected, an LLM configured, and an active repository, Setup shows a completion card linking to **Workspace settings** and the primary navigation hides the wizard. In `/dashboard/settings`, manage installation access, sync repositories, rotate provider keys, change models, and manage workspace preferences. Runs, logs, approvals, rollbacks, plans, and billing remain under `/dashboard`.
+
+On wide desktops the sticky right rail holds the plan-aware Kill Switch and the three setup statuses. Each status links to its setup step or management page. On smaller screens the same controls appear beneath the main content.
+
+## Deployment configuration
+
+| Setting | Where | Purpose |
+| --- | --- | --- |
+| `API_INTERNAL_URL` | Next.js | Core origin for the same-origin `/api/*` proxy and operator session checks. Defaults to `http://api:8000`. Set it when building and serving. |
+| `NEXT_PUBLIC_API_URL` | Next.js build | Leave empty for same-origin API calls. |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_DOCS_URL` | Next.js build | Optional public website and documentation origins. |
+| `DASHBOARD_URL`, `API_PUBLIC_URL` | Core | Public workspace and callback origins. Use HTTPS in Cloud. |
+| `CORS_ORIGINS` | Core | Include both full origins, e.g. `["https://platform.repohive.stashdev.com","https://admin.repohive.stashdev.com"]`. Core validates the absolute OAuth `return_to` against allowed origins. Admin sign-in requests its own origin plus `/admin`. |
+| `AUTH_COOKIE_DOMAIN` | Core | Set to `.repohive.stashdev.com` for shared HTTPS sessions. Leave unset for host-only cookies in local development. |
+| `REPOHIVE_ADMIN_EMAILS`, `REPOHIVE_ADMIN_LOGINS` | Core | Operator allowlists, supplied as comma-separated values or JSON arrays. |
+| `SELF_HOSTED` | Core | Set to `false` for Cloud or `true` for the self-hosted app registration options. |
+
+Configure GitHub sign-in credentials and the Cloud GitHub App on Core using its environment reference. For organization installations, enable **Request user authorization (OAuth) during installation** in the GitHub App and set its first user authorization callback and Setup URL to the public `/api/v1/github/install/callback` endpoint. Keep credentials in the backend secret store.
+
+## Local development
+
+Use Node.js 22 and pnpm 10.32.1. Start Core on port 8000, then run the following in this repository.
 
 ```bash
-pnpm install
-API_INTERNAL_URL=http://localhost:8000 pnpm dev
+pnpm install --frozen-lockfile
+export API_INTERNAL_URL=http://127.0.0.1:8000
+pnpm dev
+```
+
+Open `http://localhost:3001` for the workspace or `http://admin.localhost:3001/login` for operator sign-in. For local GitHub OAuth, configure Core's public callback URL and include the exact operator origin and port in `CORS_ORIGINS`.
+
+```bash
+pnpm exec tsc --noEmit
+pnpm build
+mkdir -p .next/standalone/.next
+cp -R .next/static .next/standalone/.next/
+HOSTNAME=127.0.0.1 PORT=3001 node .next/standalone/server.js
+```
+
+To check host routing locally, send a Host header to the running build.
+
+```bash
+curl -sSI -H 'Host: admin.repohive.stashdev.com' http://127.0.0.1:3001/dashboard
+curl -sSI -H 'Host: platform.repohive.stashdev.com' http://127.0.0.1:3001/
+```
+
+After an update to the sibling Core contract, regenerate the client types.
+
+```bash
+pnpm dlx openapi-typescript@7.13.0 ../core/packages/contracts/openapi.json -o src/lib/api-types.ts
 ```

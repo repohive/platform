@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import {
   fetchSetupStatus,
@@ -45,31 +45,39 @@ function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
   ];
 }
 
-export function SetupStatusNav() {
+export function useWorkspaceSetup(initial: SetupStatusDTO | null) {
   const pathname = usePathname();
-  const [status, setStatus] = useState<SetupStatusDTO | null>(null);
+  const [status, setStatus] = useState(initial);
 
-  const loadStatus = useCallback(async () => {
-    try {
-      const data = await fetchSetupStatus();
-      setStatus(data);
-    } catch {
-      // Keep last known state if request fails transiently
+  useEffect(() => {
+    let revision = 0;
+    async function load() {
+      const current = ++revision;
+      try {
+        const data = await fetchSetupStatus();
+        if (current === revision) setStatus(data);
+      } catch {
+        // Keep the session snapshot or last successful response.
+      }
     }
-  }, []);
-
-  useEffect(() => {
-    void loadStatus();
-  }, [loadStatus, pathname]);
-
-  useEffect(() => {
-    const onUpdate = () => {
-      void loadStatus();
+    void load();
+    window.addEventListener(SETUP_UPDATED_EVENT, load);
+    return () => {
+      revision++;
+      window.removeEventListener(SETUP_UPDATED_EVENT, load);
     };
-    window.addEventListener(SETUP_UPDATED_EVENT, onUpdate);
-    return () => window.removeEventListener(SETUP_UPDATED_EVENT, onUpdate);
-  }, [loadStatus]);
+  }, [pathname]);
 
+  return status;
+}
+
+const setupSteps: Record<string, string> = {
+  github_app: "github",
+  llm_provider: "llm",
+  repositories: "repos",
+};
+
+export function SetupStatusNav({ status }: { status: SetupStatusDTO | null }) {
   if (!status) {
     return null;
   }
@@ -91,19 +99,19 @@ export function SetupStatusNav() {
           className={
             "text-[10px] font-mono px-1.5 py-0.5 rounded border " +
             (allDone
-              ? "bg-emerald-600/10 text-emerald-700 border-emerald-600/30"
+              ? "bg-emerald-600/10 text-ok border-emerald-600/30"
               : "bg-accent/10 text-accent-deep border-accent/30")
           }
         >
-          {allDone ? "All set" : doneCount + "/" + items.length}
+          {doneCount}/{items.length}
         </span>
       </div>
 
-      <ul className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-x-visible">
+      <ul className="grid gap-1 sm:grid-cols-3 xl:grid-cols-1">
         {items.map((item) => (
           <li key={item.key} className="shrink-0 lg:shrink">
             <Link
-              href={item.href}
+              href={!item.configured && setupSteps[item.key] ? `/dashboard/setup?step=${setupSteps[item.key]}` : item.href}
               onClick={() => triggerHaptic("selection")}
               title={item.label + ": " + item.detail}
               className="group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-transparent hover:border-line hover:bg-paper transition-colors text-xs"
@@ -120,7 +128,7 @@ export function SetupStatusNav() {
                 />
                 <span className="font-medium text-ink truncate">{item.label}</span>
               </span>
-              <span className="hidden lg:flex items-center gap-1 text-[11px] text-muted shrink-0">
+              <span className="flex items-center gap-1 text-[11px] text-muted shrink-0">
                 <span className="truncate max-w-[78px]">
                   {item.configured ? "Ready" : "Set up"}
                 </span>

@@ -118,7 +118,7 @@ export default function ActiveReposPage() {
         </div>
         <div className="flex items-center gap-2.5">
           <Link
-            href="/dashboard/setup"
+            href="/dashboard/settings?tab=github"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-contrast text-contrast-fg text-xs font-medium hover:bg-contrast-hover"
           >
             <Wand2 className="h-3.5 w-3.5" />
@@ -292,7 +292,7 @@ export default function ActiveReposPage() {
                 </div>
 
                 <Link
-                  href="/dashboard/setup"
+                  href={`/dashboard/setup?step=repos&repo=${encodeURIComponent(repo.id)}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
                 >
                   <RefreshCw className="h-3 w-3" />

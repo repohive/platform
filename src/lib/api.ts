@@ -1,3 +1,4 @@
+import { isAdminHost } from "./host";
 import type { components } from "./api-types";
 import {
   DEMO_PLANS,
@@ -23,6 +24,10 @@ export const API_BASE =
 
 const TOKEN_STORAGE_KEY = "repohive_access_token";
 
+function onAdminHost() {
+  return typeof window !== "undefined" && isAdminHost(window.location.hostname);
+}
+
 export function getStoredToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
@@ -35,7 +40,7 @@ export function getStoredToken(): string | null {
 export function setStoredToken(token: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    if (token && !onAdminHost()) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
     else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // ignore storage errors
@@ -70,6 +75,13 @@ export function isSelfHostedSetup(status: SetupStatusDTO, tenantMode?: TenantDTO
   return status.self_hosted ?? (tenantMode === "SELF_HOSTED");
 }
 
+export function githubInstallUrl(status: SetupStatusDTO, selfHosted: boolean) {
+  if (selfHosted && status.github_app_slug) {
+    return status.github_install_url || `https://github.com/apps/${encodeURIComponent(status.github_app_slug)}/installations/new`;
+  }
+  return status.cloud_github_app_configured !== false ? status.github_install_url : null;
+}
+
 export const SETUP_UPDATED_EVENT = "repohive:setup-updated";
 
 export function notifySetupUpdated(): void {
@@ -80,6 +92,7 @@ export function notifySetupUpdated(): void {
 
 export interface AuthResponseDTO {
   is_admin?: boolean;
+  is_super_admin?: boolean;
   user: UserDTO;
   tenant: TenantDTO;
   role: string;
@@ -159,7 +172,8 @@ export interface ContactResponse {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  return fetchJson<T>(`${API_BASE}${path}`, init, getStoredToken() || process.env.NEXT_PUBLIC_API_TOKEN);
+  const token = getStoredToken() || (onAdminHost() ? null : process.env.NEXT_PUBLIC_API_TOKEN);
+  return fetchJson<T>(`${API_BASE}${path}`, init, token);
 }
 
 export class ApiError extends Error {
@@ -236,11 +250,28 @@ export async function authLogout(): Promise<void> {
 }
 
 export async function authMe(): Promise<AuthResponseDTO> {
-  return requestJson<AuthResponseDTO>("/api/v1/auth/me");
+  const path = "/api/v1/auth/me";
+  if (onAdminHost() && getStoredToken()) {
+    // The shared cookie may have changed since an older client saved a bearer.
+    // Only consult that bearer if Core has no authenticated cookie session.
+    try {
+      const session = await fetchJson<AuthResponseDTO>(`${API_BASE}${path}`);
+      setStoredToken(null);
+      return session;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 401)) throw err;
+    }
+  }
+  return requestJson<AuthResponseDTO>(path);
 }
 
 export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
-  return `${API_BASE}/api/v1/auth/github/start?next_path=${encodeURIComponent(nextPath)}`;
+  const params = new URLSearchParams({ next_path: nextPath });
+  if (onAdminHost()) {
+    params.set("next_path", "/admin");
+    params.set("return_to", new URL("/admin", window.location.origin).href);
+  }
+  return `${API_BASE}/api/v1/auth/github/start?${params}`;
 }
 
 // --- Guided Setup & Workspace Settings ---
@@ -249,7 +280,7 @@ export async function fetchSetupStatus(): Promise<SetupStatusDTO> {
   return requestJson<SetupStatusDTO>("/api/v1/setup/status");
 }
 
-export async function syncGithubInstallations(): Promise<components["schemas"]["GithubSyncResponse"]> {
+export async function syncGithubInstallations(): Promise<components["schemas"]["GitHubSyncResult"]> {
   return requestJson("/api/v1/setup/github-sync", { method: "POST" });
 }
 

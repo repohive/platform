@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { setSession } = useAuth();
+  const { acceptSession } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function SignupPage() {
         password,
         workspace_name: workspaceName.trim() || undefined,
       });
-      setSession(auth);
+      if (!(await acceptSession(auth))) return;
       router.push("/dashboard/setup");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create workspace");

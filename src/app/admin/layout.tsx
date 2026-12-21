@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Activity, ArrowLeft, Building2, Inbox, LayoutDashboard, LogOut, ScrollText } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { isAdminHost, isSuperAdmin } from "@/lib/host";
 import { AuthGuard, useAuth } from "@/lib/auth";
 import "./admin.css";
 
@@ -24,7 +25,8 @@ function AdminFrame({ children }: { children: ReactNode }) {
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState("");
 
-  if (session?.is_admin !== true) {
+  const dedicatedHost = typeof window !== "undefined" && isAdminHost(window.location.hostname);
+  if (!session || !isSuperAdmin(session)) {
     return (
       <main id="main-content" tabIndex={-1} className="grid min-h-screen place-content-center gap-4 p-6">
         <BrandMark />
@@ -78,12 +80,12 @@ function AdminFrame({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="flex items-center justify-between gap-2 border-t border-line px-5 py-2 lg:mt-auto lg:flex-wrap lg:py-4">
-          <Link
+          {!dedicatedHost && <Link
             href="/dashboard"
             className="flex items-center gap-2 text-sm text-muted hover:text-ink lg:mb-3 lg:w-full"
           >
             <ArrowLeft size={16} aria-hidden="true" /> Back to dashboard
-          </Link>
+          </Link>}
           <span
             className="hidden min-w-0 flex-1 truncate text-xs text-muted lg:block"
             title={session.user.email}

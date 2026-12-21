@@ -19,8 +19,8 @@ export default function DashboardOverviewPage() {
     void fetchRuns().then((r) => setRuns(r.data));
   }, []);
 
-  const doneCount = setup ? setup.steps.filter((s) => s.done).length : 0;
-  const totalSteps = setup ? setup.steps.length : 4;
+  const steps = setup?.steps.filter((step) => ["github", "llm", "repos"].includes(step.key)) ?? [];
+  const doneCount = steps.filter((step) => step.done).length;
 
   return (
     <div className="space-y-8">
@@ -34,13 +34,13 @@ export default function DashboardOverviewPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
-          <Link
+          {!setup?.completed && <Link
             href="/dashboard/setup"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover transition-colors"
           >
             <Wand2 className="h-4 w-4" />
             Guided Setup Wizard
-          </Link>
+          </Link>}
           <Link
             href="/dashboard/settings"
             className="px-4 py-2 rounded-md border border-ink text-sm font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
@@ -56,7 +56,7 @@ export default function DashboardOverviewPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="font-mono text-xs text-panel-muted">
-                Onboarding · {doneCount} of {totalSteps} steps complete
+                Onboarding · {doneCount} of {steps.length} steps complete
               </div>
               <h2 className="font-display text-3xl">Finish activating your maintenance bots</h2>
             </div>
@@ -68,8 +68,8 @@ export default function DashboardOverviewPage() {
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {setup.steps.map((step) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {steps.map((step) => (
               <div
                 key={step.key}
                 className="rounded-lg border border-panel-line bg-panel-raised p-3.5 space-y-1"

@@ -20,7 +20,8 @@ import {
 import { AuthGuard, useAuth } from "@/lib/auth";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { SetupStatusNav } from "@/components/SetupStatusNav";
+import { isSuperAdmin } from "@/lib/host";
+import { SetupStatusNav, useWorkspaceSetup } from "@/components/SetupStatusNav";
 import {
   EntitlementsProvider,
   KillSwitchBanner,
@@ -53,7 +54,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
     router.push("/login");
   }
 
-  const onboardingDone = session?.onboarding?.completed ?? false;
+  const setup = useWorkspaceSetup(session?.onboarding ?? null);
   const navRef = useRef<HTMLElement | null>(null);
 
   // On phones the nav is a horizontal scroller; keep the current page's item visible.
@@ -67,7 +68,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-paper text-ink">
-      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-line bg-stone flex flex-col">
+      <aside className="w-full lg:sticky lg:top-0 lg:h-dvh lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-line bg-stone flex flex-col">
         <div className="px-5 h-16 border-b border-line flex items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-2.5 text-ink min-w-0">
             <BrandMark className="h-7 w-7 shrink-0" />
@@ -83,6 +84,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
 
         <nav ref={navRef} aria-label="Dashboard" className="relative flex-1 p-3 flex lg:flex-col gap-1 overflow-x-auto">
           {NAV_ITEMS.map((item) => {
+            if (item.href === "/dashboard/setup" && setup?.completed) return null;
             const Icon = item.icon;
             const active = item.exact
               ? pathname === item.href
@@ -102,22 +104,18 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                 </span>
-                {item.href === "/dashboard/setup" && !onboardingDone && (
+                {item.href === "/dashboard/setup" && (
                   <span className="h-2 w-2 rounded-full bg-accent" aria-label="Setup incomplete" />
                 )}
               </Link>
             );
           })}
-          {session?.is_admin === true && (
+          {session && isSuperAdmin(session) && (
             <Link href="/admin" className="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-stone-hover hover:text-ink">
               <Shield className="h-4 w-4" aria-hidden="true" /> Admin
             </Link>
           )}
         </nav>
-
-        <KillSwitchSidebarControl />
-
-        <SetupStatusNav />
 
         <div className="p-4 border-t border-line flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -151,7 +149,13 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <KillSwitchBanner />
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-6 lg:p-8 max-w-6xl w-full">{children}</main>
+        <div className="flex flex-1 flex-col gap-6 p-6 lg:p-8 xl:flex-row xl:items-start">
+          <main id="main-content" tabIndex={-1} className="min-w-0 w-full max-w-6xl flex-1">{children}</main>
+          <aside aria-label="Workspace controls" className="w-full max-w-6xl flex flex-col overflow-hidden rounded-xl border border-line bg-surface pt-3 xl:sticky xl:top-8 xl:w-56 xl:shrink-0">
+            <KillSwitchSidebarControl />
+            <SetupStatusNav status={setup} />
+          </aside>
+        </div>
       </div>
     </div>
   );
