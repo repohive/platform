@@ -64,24 +64,24 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !session) {
-      const next = encodeURIComponent(pathname || "/dashboard");
+      const next = encodeURIComponent((pathname || "/dashboard") + window.location.search);
       router.replace(`/login?next=${next}`);
     }
   }, [loading, session, router, pathname]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-paper text-muted">
-        <div className="text-sm font-mono">Verifying workspace session...</div>
-      </div>
+      <main id="main-content" tabIndex={-1} className="min-h-screen flex items-center justify-center bg-paper text-muted">
+        <p role="status" className="text-sm font-mono">Verifying workspace session...</p>
+      </main>
     );
   }
 
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-paper text-muted">
-        <div className="text-sm font-mono">Redirecting to sign in...</div>
-      </div>
+      <main id="main-content" tabIndex={-1} className="min-h-screen flex items-center justify-center bg-paper text-muted">
+        <p role="status" className="text-sm font-mono">Redirecting to sign in...</p>
+      </main>
     );
   }
 

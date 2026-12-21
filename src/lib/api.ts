@@ -57,13 +57,8 @@ export interface UserDTO {
   created_at: string;
 }
 
-export interface TenantDTO {
-  id: string;
-  slug: string;
-  mode: "cloud" | "self_hosted";
-  plan: "free" | "pro" | "team" | "enterprise";
-  created_at: string;
-}
+type TenantResponse = components["schemas"]["TenantDTO"];
+export type TenantDTO = Omit<TenantResponse, "suspended"> & { suspended?: boolean };
 
 export interface SetupStepDTO {
   key: string;
@@ -103,6 +98,7 @@ export function notifySetupUpdated(): void {
 }
 
 export interface AuthResponseDTO {
+  is_admin?: boolean;
   user: UserDTO;
   tenant: TenantDTO;
   role: string;
@@ -182,36 +178,44 @@ export interface ContactResponse {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = getStoredToken() || process.env.NEXT_PUBLIC_API_TOKEN;
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(init?.headers ? (init.headers as Record<string, string>) : {}),
-  };
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-    credentials: "include",
-    cache: "no-store",
-  });
+  return fetchJson<T>(`${API_BASE}${path}`, init, getStoredToken() || process.env.NEXT_PUBLIC_API_TOKEN);
+}
+
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number, readonly detail?: unknown) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export async function fetchJson<T>(url: string, init?: RequestInit, token?: string | null): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
+
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, headers, credentials: "include", cache: "no-store" });
+  } catch (err) {
+    if (init?.signal?.aborted) throw err;
+    throw new ApiError("Unable to reach the server.", 0);
+  }
+
   if (!res.ok) {
-    let message = res.statusText;
-    try {
-      const body = await res.json();
-      if (typeof body?.detail === "string") message = body.detail;
-      else if (Array.isArray(body?.detail)) {
-        message = body.detail.map((d: { msg?: string }) => d.msg).join(", ");
-      }
-    } catch {
-      const text = await res.text().catch(() => "");
-      if (text) message = text;
-    }
-    const err = new Error(message) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
+    const body = await res.json().catch(() => null);
+    const detail = body?.detail;
+    let message = res.statusText || "Request failed";
+    if (typeof detail === "string") message = detail;
+    if (Array.isArray(detail)) message = detail.map(item => item.msg).filter(Boolean).join(", ") || message;
+    throw new ApiError(message, res.status, detail);
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  try {
+    return await res.json() as T;
+  } catch (err) {
+    if (init?.signal?.aborted) throw err;
+    throw new ApiError("The server returned an unreadable response.", res.status);
+  }
 }
 
 // --- Auth ---

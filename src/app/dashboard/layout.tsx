@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ScrollText,
   Settings,
+  Shield,
   Wand2,
 } from "lucide-react";
 import { AuthGuard, useAuth } from "@/lib/auth";
@@ -107,6 +108,11 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
+          {session?.is_admin === true && (
+            <Link href="/admin" className="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-stone-hover hover:text-ink">
+              <Shield className="h-4 w-4" aria-hidden="true" /> Admin
+            </Link>
+          )}
         </nav>
 
         <KillSwitchSidebarControl />
@@ -138,6 +144,12 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
+        {session?.tenant.suspended && (
+          <div role="status" className="border-b border-warn/40 bg-warn/10 px-6 py-4 text-sm text-warn-deep">
+            <strong>Workspace suspended.</strong> You can view this workspace. Changes and new runs are paused.
+            {session.tenant.suspended_reason && <p className="mt-1 break-words">{session.tenant.suspended_reason}</p>}
+          </div>
+        )}
         <KillSwitchBanner />
         <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-6 lg:p-8 max-w-6xl w-full">{children}</main>
       </div>

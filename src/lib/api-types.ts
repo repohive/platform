@@ -4,6 +4,160 @@
  */
 
 export interface paths {
+    "/api/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit Logs */
+        get: operations["audit_logs_api_v1_admin_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contacts */
+        get: operations["contacts_api_v1_admin_contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contacts/{contact_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Contact */
+        patch: operations["update_contact_api_v1_admin_contacts__contact_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_v1_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/repos/{repo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Repo */
+        patch: operations["update_repo_api_v1_admin_repos__repo_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_api_v1_admin_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_v1_admin_runs__run_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tenants */
+        get: operations["list_tenants_api_v1_admin_tenants_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{tenant_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tenant */
+        get: operations["get_tenant_api_v1_admin_tenants__tenant_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Tenant */
+        patch: operations["update_tenant_api_v1_admin_tenants__tenant_id__patch"];
+        trace?: never;
+    };
     "/api/v1/approvals": {
         parameters: {
             query?: never;
@@ -443,6 +597,25 @@ export interface paths {
         /** Replay Webhook Delivery */
         post: operations["replay_webhook_delivery_api_v1_logs_webhooks__delivery_id__replay_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mobile/push-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Push Tokens */
+        get: operations["list_push_tokens_api_v1_mobile_push_tokens_get"];
+        put?: never;
+        /** Register Push Token */
+        post: operations["register_push_token_api_v1_mobile_push_tokens_post"];
+        /** Delete Push Token */
+        delete: operations["delete_push_token_api_v1_mobile_push_tokens_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1028,6 +1201,33 @@ export interface components {
             /** Verify Passed */
             verify_passed: boolean;
         };
+        /** AuditEntry */
+        AuditEntry: {
+            /** Action */
+            action: string;
+            /** Actor Login */
+            actor_login: string;
+            /** Actor User Id */
+            actor_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Details Json */
+            details_json: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Target Id */
+            target_id: string | null;
+            /** Target Type */
+            target_type: string;
+        };
         /** AuditLogDTO */
         AuditLogDTO: {
             /** Action */
@@ -1066,6 +1266,11 @@ export interface components {
         AuthResponseDTO: {
             /** Access Token */
             access_token?: string | null;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
             onboarding: components["schemas"]["SetupStatusDTO"];
             /** Role */
             role: string;
@@ -1114,6 +1319,34 @@ export interface components {
              */
             request_id?: string;
         };
+        /** Contact */
+        Contact: {
+            /** Admin Notes */
+            admin_notes: string | null;
+            /** Company */
+            company: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Message */
+            message: string;
+            /** Name */
+            name: string;
+            status: components["schemas"]["ContactStatus"];
+            /** Topic */
+            topic: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
         /** ContactInput */
         ContactInput: {
             /** Company */
@@ -1130,6 +1363,12 @@ export interface components {
              */
             topic: string;
         };
+        /** ContactPatch */
+        ContactPatch: {
+            /** Admin Notes */
+            admin_notes?: string | null;
+            status?: components["schemas"]["ContactStatus"] | null;
+        };
         /** ContactResponseDTO */
         ContactResponseDTO: {
             /**
@@ -1145,6 +1384,8 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** @enum {string} */
+        ContactStatus: "new" | "in_progress" | "resolved" | "spam";
         /** DeliveryResult */
         DeliveryResult: {
             /** Run Id */
@@ -1401,7 +1642,6 @@ export interface components {
             /**
              * Llm Mode
              * @default byok
-             * @enum {string}
              */
             llm_mode: string;
             /** Openai Api Key */
@@ -1520,11 +1760,151 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /** Member */
+        Member: {
+            /** Email */
+            email: string;
+            /** Github Login */
+            github_login: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Role */
+            role: string;
+        };
+        /** MobilePushTokenListView */
+        MobilePushTokenListView: {
+            /** Count */
+            count: number;
+            /** Devices */
+            devices: components["schemas"]["MobilePushTokenView"][];
+            /** Enabled Count */
+            enabled_count: number;
+        };
+        /** MobilePushTokenView */
+        MobilePushTokenView: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Device Name */
+            device_name?: string | null;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Platform */
+            platform: string;
+            /** Token Preview */
+            token_preview: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * Mode
          * @enum {string}
          */
         Mode: "CLOUD" | "SELF_HOSTED";
+        /** Overview */
+        Overview: {
+            /**
+             * Active Runs
+             * @default 0
+             */
+            active_runs: number;
+            /**
+             * Active Tenants
+             * @default 0
+             */
+            active_tenants: number;
+            /** Contacts */
+            contacts: {
+                [key: string]: number;
+            };
+            /**
+             * Enabled Repos
+             * @default 0
+             */
+            enabled_repos: number;
+            /** Health */
+            health: {
+                [key: string]: string;
+            };
+            /** Runs 24H */
+            runs_24h?: {
+                [key: string]: number;
+            };
+            /** Runs 30D */
+            runs_30d?: {
+                [key: string]: number;
+            };
+            /**
+             * Sandbox Minutes Month
+             * @default 0
+             */
+            sandbox_minutes_month: number;
+            /** Self Hosted */
+            self_hosted: boolean;
+            /**
+             * Suspended Tenants
+             * @default 0
+             */
+            suspended_tenants: number;
+            /**
+             * Total Repos
+             * @default 0
+             */
+            total_repos: number;
+            /**
+             * Total Tenants
+             * @default 0
+             */
+            total_tenants: number;
+            /**
+             * Total Users
+             * @default 0
+             */
+            total_users: number;
+        };
+        /** Page[AuditEntry] */
+        Page_AuditEntry_: {
+            /** Items */
+            items: components["schemas"]["AuditEntry"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[Contact] */
+        Page_Contact_: {
+            /** Items */
+            items: components["schemas"]["Contact"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[Run] */
+        Page_Run_: {
+            /** Items */
+            items: components["schemas"]["Run"][];
+            /** Total */
+            total: number;
+        };
+        /** Page[TenantSummary] */
+        Page_TenantSummary_: {
+            /** Items */
+            items: components["schemas"]["TenantSummary"][];
+            /** Total */
+            total: number;
+        };
         /** PauseRepoInput */
         PauseRepoInput: {
             /**
@@ -1645,6 +2025,46 @@ export interface components {
             /** Provider */
             provider: string;
         };
+        /** PushTokenDeleteInput */
+        PushTokenDeleteInput: {
+            /** Id */
+            id?: string | null;
+            /** Token */
+            token?: string | null;
+        };
+        /** PushTokenDeleteResult */
+        PushTokenDeleteResult: {
+            /** Deleted */
+            deleted: number;
+        };
+        /** PushTokenUpsertInput */
+        PushTokenUpsertInput: {
+            /** Device Name */
+            device_name?: string | null;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android";
+            /** Token */
+            token: string;
+        };
+        /** Repo */
+        Repo: {
+            /** Enabled */
+            enabled: boolean;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Private */
+            is_private: boolean;
+            /** Paused */
+            paused: boolean;
+        };
         /** RepoInput */
         RepoInput: {
             /**
@@ -1678,6 +2098,11 @@ export interface components {
             paused: boolean;
             /** Paused Reason */
             paused_reason?: string | null;
+        };
+        /** RepoPatch */
+        RepoPatch: {
+            /** Enabled */
+            enabled: boolean;
         };
         /** RepoPolicy */
         RepoPolicy: {
@@ -1783,6 +2208,40 @@ export interface components {
              */
             upgrade_url: string;
         };
+        /** Run */
+        Run: {
+            /** Agent */
+            agent: string;
+            /** Created At */
+            created_at: string | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Queued At */
+            queued_at: string | null;
+            /** Repo Full Name */
+            repo_full_name: string;
+            /** Started At */
+            started_at: string | null;
+            status: components["schemas"]["RunStatus"];
+            /** Summary */
+            summary: string | null;
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /** Tenant Slug */
+            tenant_slug: string;
+            /** Trigger */
+            trigger: string;
+        };
         /**
          * RunStatus
          * @enum {string}
@@ -1834,6 +2293,19 @@ export interface components {
              */
             sandbox_driver: "docker" | "ecs" | "e2b" | "local";
         };
+        /** SetupItemDTO */
+        SetupItemDTO: {
+            /** Configured */
+            configured: boolean;
+            /** Detail */
+            detail: string;
+            /** Href */
+            href: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /** SetupStatusDTO */
         SetupStatusDTO: {
             /** Completed */
@@ -1842,6 +2314,11 @@ export interface components {
             github_app_slug?: string | null;
             /** Github Connected */
             github_connected: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SetupItemDTO"][];
             /** Llm Configured */
             llm_configured: boolean;
             /** Llm Mode */
@@ -1899,6 +2376,107 @@ export interface components {
             stripe_customer_id?: string | null;
             /** Stripe Subscription Id */
             stripe_subscription_id?: string | null;
+            /**
+             * Suspended
+             * @default false
+             */
+            suspended: boolean;
+            /** Suspended Reason */
+            suspended_reason?: string | null;
+        };
+        /** TenantDetail */
+        TenantDetail: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Enabled Repo Count */
+            enabled_repo_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            mode: components["schemas"]["Mode"];
+            plan: components["schemas"]["Plan"];
+            /** Recent Runs */
+            recent_runs: components["schemas"]["Run"][];
+            /** Repo Count */
+            repo_count: number;
+            /** Repos */
+            repos: components["schemas"]["Repo"][];
+            /** Runs 30D */
+            runs_30d: number;
+            /** Runs Count */
+            runs_count: number;
+            /** Sandbox Minutes Month */
+            sandbox_minutes_month: number;
+            /** Slug */
+            slug: string;
+            /** Stripe Customer Id */
+            stripe_customer_id: boolean;
+            /** Suspended */
+            suspended: boolean;
+            /** Suspended At */
+            suspended_at: string | null;
+            /** Suspended Reason */
+            suspended_reason: string | null;
+            usage: components["schemas"]["TenantUsage"];
+            /** Users */
+            users: components["schemas"]["Member"][];
+        };
+        /** TenantPatch */
+        TenantPatch: {
+            plan?: components["schemas"]["Plan"] | null;
+            /** Suspended */
+            suspended?: boolean | null;
+            /** Suspended Reason */
+            suspended_reason?: string | null;
+        };
+        /** TenantSummary */
+        TenantSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Enabled Repo Count */
+            enabled_repo_count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            mode: components["schemas"]["Mode"];
+            plan: components["schemas"]["Plan"];
+            /** Repo Count */
+            repo_count: number;
+            /** Runs 30D */
+            runs_30d: number;
+            /** Runs Count */
+            runs_count: number;
+            /** Sandbox Minutes Month */
+            sandbox_minutes_month: number;
+            /** Slug */
+            slug: string;
+            /** Stripe Customer Id */
+            stripe_customer_id: boolean;
+            /** Suspended */
+            suspended: boolean;
+            /** Suspended At */
+            suspended_at: string | null;
+            /** Suspended Reason */
+            suspended_reason: string | null;
+            /** Users */
+            users: components["schemas"]["Member"][];
+        };
+        /** TenantUsage */
+        TenantUsage: {
+            /** Runs */
+            runs: number;
+            /** Sandbox Minutes Month */
+            sandbox_minutes_month: number;
         };
         /** Triggers */
         Triggers: {
@@ -2166,6 +2744,331 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    audit_logs_api_v1_admin_audit_logs_get: {
+        parameters: {
+            query?: {
+                action?: string | null;
+                actor?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditEntry_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contacts_api_v1_admin_contacts_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ContactStatus"] | null;
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Contact_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_contact_api_v1_admin_contacts__contact_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contact"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_v1_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    update_repo_api_v1_admin_repos__repo_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs_api_v1_admin_runs_get: {
+        parameters: {
+            query?: {
+                tenant_id?: string | null;
+                status?: components["schemas"]["RunStatus"] | null;
+                agent?: components["schemas"]["AgentName"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Run_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_v1_admin_runs__run_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tenants_api_v1_admin_tenants_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                plan?: components["schemas"]["Plan"] | null;
+                status?: ("active" | "suspended") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_TenantSummary_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tenant_api_v1_admin_tenants__tenant_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tenant_api_v1_admin_tenants__tenant_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_approvals_api_v1_approvals_get: {
         parameters: {
             query?: never;
@@ -2934,6 +3837,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookDeliveryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_push_tokens_api_v1_mobile_push_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobilePushTokenListView"];
+                };
+            };
+        };
+    };
+    register_push_token_api_v1_mobile_push_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushTokenUpsertInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobilePushTokenView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_push_token_api_v1_mobile_push_tokens_delete: {
+        parameters: {
+            query?: {
+                token?: string | null;
+                id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PushTokenDeleteInput"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushTokenDeleteResult"];
                 };
             };
             /** @description Validation Error */
