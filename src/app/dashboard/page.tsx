@@ -24,26 +24,26 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="space-y-8">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#ddd8cc] pb-6">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-line pb-6">
         <div>
-          <p className="font-mono text-xs text-[#52514c]">
+          <p className="font-mono text-xs text-muted">
             Workspace · {session?.tenant?.slug} ({session?.tenant?.plan})
           </p>
-          <h1 className="font-display text-4xl text-[#141413] mt-1">
+          <h1 className="font-display text-4xl text-ink mt-1">
             Control Plane Overview
           </h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link
             href="/dashboard/setup"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315] transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover transition-colors"
           >
             <Wand2 className="h-4 w-4" />
             Guided Setup Wizard
           </Link>
           <Link
             href="/dashboard/settings"
-            className="px-4 py-2 rounded-md border border-[#141413] text-sm font-medium text-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0] transition-colors"
+            className="px-4 py-2 rounded-md border border-ink text-sm font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
           >
             Settings
           </Link>
@@ -52,17 +52,17 @@ export default function DashboardOverviewPage() {
 
       {/* Onboarding Banner */}
       {setup && !setup.completed && (
-        <section className="rounded-xl border border-[#181816] bg-[#181816] text-[#f7f5f0] p-6 space-y-5">
+        <section className="rounded-xl border border-panel bg-panel text-panel-fg p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="font-mono text-xs text-[#b8b3a6]">
+              <div className="font-mono text-xs text-panel-muted">
                 Onboarding · {doneCount} of {totalSteps} steps complete
               </div>
               <h2 className="font-display text-3xl">Finish activating your maintenance bots</h2>
             </div>
             <Link
               href="/dashboard/setup"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315] self-start"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover self-start"
             >
               Continue setup
               <ArrowRight className="h-4 w-4" />
@@ -72,17 +72,17 @@ export default function DashboardOverviewPage() {
             {setup.steps.map((step) => (
               <div
                 key={step.key}
-                className="rounded-lg border border-[#32322d] bg-[#22221f] p-3.5 space-y-1"
+                className="rounded-lg border border-panel-line bg-panel-raised p-3.5 space-y-1"
               >
                 <div className="flex items-center gap-2 text-xs font-medium">
                   {step.done ? (
-                    <CheckCircle2 className="h-4 w-4 text-[#5eead4] shrink-0" />
+                    <CheckCircle2 className="h-4 w-4 text-ok-bright shrink-0" />
                   ) : (
-                    <Circle className="h-4 w-4 text-[#8f8a7d] shrink-0" />
+                    <Circle className="h-4 w-4 text-panel-faint shrink-0" />
                   )}
                   <span>{step.label}</span>
                 </div>
-                <p className="text-xs text-[#b8b3a6] leading-snug">{step.detail}</p>
+                <p className="text-xs text-panel-muted leading-snug">{step.detail}</p>
               </div>
             ))}
           </div>
@@ -91,54 +91,54 @@ export default function DashboardOverviewPage() {
 
       {/* KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-5">
-          <div className="text-xs text-[#52514c]">Active Repositories</div>
-          <div className="font-display text-4xl text-[#141413] mt-1">
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <div className="text-xs text-muted">Active Repositories</div>
+          <div className="font-display text-4xl text-ink mt-1">
             {setup?.repos_activated ?? repos.filter((r) => r.enabled).length}
           </div>
-          <div className="font-mono text-xs text-[#52514c] mt-1">
+          <div className="font-mono text-xs text-muted mt-1">
             of {setup?.repos_total ?? repos.length} connected
           </div>
         </div>
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-5">
-          <div className="text-xs text-[#52514c]">Recent Agent Runs</div>
-          <div className="font-display text-4xl text-[#141413] mt-1">{runs.length}</div>
-          <div className="font-mono text-xs text-[#0f766e] mt-1">
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <div className="text-xs text-muted">Recent Agent Runs</div>
+          <div className="font-display text-4xl text-ink mt-1">{runs.length}</div>
+          <div className="font-mono text-xs text-ok mt-1">
             {runs.filter((r) => r.status === "DONE").length} succeeded
           </div>
         </div>
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-5">
-          <div className="text-xs text-[#52514c]">LLM Routing</div>
-          <div className="font-display text-4xl text-[#141413] mt-1 uppercase">
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <div className="text-xs text-muted">LLM Routing</div>
+          <div className="font-display text-4xl text-ink mt-1 uppercase">
             {setup?.llm_mode ?? "byok"}
           </div>
-          <div className="font-mono text-xs text-[#52514c] mt-1">
+          <div className="font-mono text-xs text-muted mt-1">
             {setup?.llm_configured ? "Keys verified" : "Needs configuration"}
           </div>
         </div>
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-5">
-          <div className="text-xs text-[#52514c]">Self-Dogfooding</div>
-          <div className="font-display text-4xl text-[#141413] mt-1">
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <div className="text-xs text-muted">Self-Dogfooding</div>
+          <div className="font-display text-4xl text-ink mt-1">
             {setup?.self_dogfood_active ? "Active" : "Off"}
           </div>
-          <div className="font-mono text-xs text-[#52514c] mt-1 truncate">
+          <div className="font-mono text-xs text-muted mt-1 truncate">
             {setup?.self_dogfood_repo || "Enable in Setup Wizard"}
           </div>
         </div>
       </section>
 
       {/* Recent Runs */}
-      <section className="rounded-xl border border-[#ddd8cc] bg-white overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#efece4] flex items-center justify-between">
-          <h2 className="font-semibold text-sm text-[#141413]">Recent Agent Activity</h2>
-          <Link href="/dashboard/runs" className="text-xs font-medium text-[#c23e1b] hover:underline">
+      <section className="rounded-xl border border-line bg-surface overflow-hidden">
+        <div className="px-5 py-4 border-b border-stone flex items-center justify-between">
+          <h2 className="font-semibold text-sm text-ink">Recent Agent Activity</h2>
+          <Link href="/dashboard/runs" className="text-xs font-medium text-accent hover:underline">
             View all runs →
           </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-[#efece4] bg-[#f7f5f0] text-xs text-[#52514c]">
+              <tr className="border-b border-stone bg-paper text-xs text-muted">
                 <th className="py-3 px-5 font-medium">Agent</th>
                 <th className="py-3 px-5 font-medium">Trigger</th>
                 <th className="py-3 px-5 font-medium">Base SHA</th>
@@ -146,22 +146,22 @@ export default function DashboardOverviewPage() {
                 <th className="py-3 px-5 font-medium text-right">Inspect</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#efece4]">
+            <tbody className="divide-y divide-stone">
               {runs.slice(0, 6).map((run) => (
-                <tr key={run.id} className="hover:bg-[#f7f5f0]/60">
+                <tr key={run.id} className="hover:bg-paper/60">
                   <td className="py-3.5 px-5 font-mono text-xs font-medium">{run.agent}</td>
-                  <td className="py-3.5 px-5 text-[#52514c]">{run.trigger}</td>
-                  <td className="py-3.5 px-5 font-mono text-xs text-[#52514c]">
+                  <td className="py-3.5 px-5 text-muted">{run.trigger}</td>
+                  <td className="py-3.5 px-5 font-mono text-xs text-muted">
                     {run.base_sha.slice(0, 8)}
                   </td>
                   <td className="py-3.5 px-5">
                     <span
                       className={`inline-block px-2 py-0.5 rounded font-mono text-xs ${
                         run.status === "DONE"
-                          ? "bg-[#0f766e]/10 text-[#0f766e]"
+                          ? "bg-ok/10 text-ok"
                           : run.status === "FAILED"
-                            ? "bg-[#c23e1b]/10 text-[#c23e1b]"
-                            : "bg-[#efece4] text-[#52514c]"
+                            ? "bg-accent/10 text-accent"
+                            : "bg-stone text-muted"
                       }`}
                     >
                       {run.status}
@@ -170,7 +170,7 @@ export default function DashboardOverviewPage() {
                   <td className="py-3.5 px-5 text-right">
                     <Link
                       href={`/dashboard/runs/${run.id}`}
-                      className="text-xs font-medium text-[#141413] hover:text-[#c23e1b]"
+                      className="text-xs font-medium text-ink hover:text-accent"
                     >
                       Details →
                     </Link>

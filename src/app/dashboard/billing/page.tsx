@@ -21,19 +21,19 @@ const PLAN_CARDS: Array<{
     plan: "FREE",
     price: "$0",
     tagline: "For open-source & solo experiments",
-    highlights: ["Up to 2 public repos", "Triage & Review agents", "60 sandbox mins / mo", "7-day log retention"],
+    highlights: ["Up to 2 public repos", "Triage, Fix & Review bots", "BYOK LLM keys", "60 sandbox mins / mo", "7-day log retention"],
   },
   {
     plan: "PRO",
     price: "$29/mo",
     tagline: "For active indie builders & private repos",
-    highlights: ["Up to 10 private repos", "Fix, Bump Deps & Rebase", "BYOK LLM keys + Live SSE", "1-Click PR Rollback & Replay"],
+    highlights: ["Up to 10 repos, including private", "Triage, Fix, Review, Rebase & Bump Deps", "BYOK LLM keys + Live SSE", "1-Click PR Rollback & Replay"],
   },
   {
     plan: "TEAM",
     price: "$99/mo",
     tagline: "For engineering teams needing governance",
-    highlights: ["Unlimited repos + Plan & Build", "Human Approval Gates", "Global Emergency Kill Switch", "90-day Audit Trail + Beta Program"],
+    highlights: ["Unlimited repos", "All 7 bots, including Plan & Build", "Human Approval Gates", "Global Emergency Kill Switch", "90-day Audit Trail + Beta Program"],
   },
   {
     plan: "ENTERPRISE",
@@ -86,34 +86,34 @@ export default function BillingBetaPage() {
     <div className="space-y-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-[#52514c]">
+          <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Plans, Entitlements & Early Access
           </p>
-          <h1 className="font-display text-3xl text-[#141413] mt-1">
+          <h1 className="font-display text-3xl text-ink mt-1">
             Billing, Paywalls & Beta Program
           </h1>
-          <p className="text-sm text-[#52514c] mt-1">
+          <p className="text-sm text-muted mt-1">
             Central server-enforced entitlements control every agent, rollback tool, and governance feature across your workspace.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-mono text-[#52514c]">Current plan:</span>
+          <span className="text-xs font-mono text-muted">Current plan:</span>
           <PlanBadge plan={currentPlan} />
         </div>
       </div>
 
       {/* Dev / Local Plan Switcher Bar */}
       {entitlements?.dev_plan_switch_enabled && (
-        <div className="rounded-xl border border-[#181816] bg-[#181816] text-[#f7f5f0] p-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-xl border border-panel bg-panel text-panel-fg p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-[#c23e1b] text-white">
+            <div className="p-2 rounded-lg bg-accent text-white">
               <Wrench className="h-4 w-4" />
             </div>
             <div>
-              <div className="text-xs font-mono uppercase tracking-wider text-[#d6d2c8]">
+              <div className="text-xs font-mono uppercase tracking-wider text-panel-muted">
                 Sandbox Plan Preview — Dev Mode
               </div>
-              <p className="text-xs text-[#a8a49c] mt-0.5">
+              <p className="text-xs text-panel-faint mt-0.5">
                 Flip tiers instantly to test server-side HTTP 402 paywalls, beta eligibility, and unlocked controls locally.
               </p>
             </div>
@@ -128,8 +128,8 @@ export default function BillingBetaPage() {
                 onClick={() => handleDevPlanSwitch(tier)}
                 className={`px-3 py-1.5 rounded-md font-mono text-xs transition-colors ${
                   currentPlan === tier
-                    ? "bg-[#c23e1b] text-white font-semibold"
-                    : "bg-[#2a2a26] text-[#d6d2c8] hover:bg-[#3a3a35]"
+                    ? "bg-accent text-white font-semibold"
+                    : "bg-panel-raised text-panel-muted hover:bg-panel-line"
                 }`}
               >
                 {busyPlan === tier ? "..." : tier}
@@ -140,12 +140,12 @@ export default function BillingBetaPage() {
       )}
 
       {notice && (
-        <div className="rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 px-4 py-2.5 text-sm text-[#0f766e]">
+        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-[#c23e1b]/30 bg-[#c23e1b]/10 px-4 py-2.5 text-sm text-[#c23e1b]">
+        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
           {error}
         </div>
       )}
@@ -159,23 +159,23 @@ export default function BillingBetaPage() {
               key={card.plan}
               className={`rounded-xl border p-5 flex flex-col justify-between gap-4 ${
                 isCurrent
-                  ? "border-[#141413] bg-white ring-1 ring-[#141413]"
-                  : "border-[#ddd8cc] bg-white"
+                  ? "border-ink bg-surface ring-1 ring-ink"
+                  : "border-line bg-surface"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
                   <PlanBadge plan={card.plan} />
                   {isCurrent && (
-                    <span className="font-mono text-[10px] uppercase text-[#0f766e]">Active</span>
+                    <span className="font-mono text-[10px] uppercase text-ok">Active</span>
                   )}
                 </div>
-                <div className="font-display text-3xl text-[#141413] mt-3">{card.price}</div>
-                <p className="text-xs text-[#52514c] mt-1">{card.tagline}</p>
+                <div className="font-display text-3xl text-ink mt-3">{card.price}</div>
+                <p className="text-xs text-muted mt-1">{card.tagline}</p>
                 <ul className="mt-4 space-y-2">
                   {card.highlights.map((h) => (
-                    <li key={h} className="flex items-start gap-2 text-xs text-[#141413]">
-                      <Check className="h-3.5 w-3.5 text-[#0f766e] shrink-0 mt-0.5" />
+                    <li key={h} className="flex items-start gap-2 text-xs text-ink">
+                      <Check className="h-3.5 w-3.5 text-ok shrink-0 mt-0.5" />
                       <span>{h}</span>
                     </li>
                   ))}
@@ -185,7 +185,7 @@ export default function BillingBetaPage() {
                 <button
                   type="button"
                   onClick={() => handleDevPlanSwitch(card.plan)}
-                  className="w-full py-2 rounded-md border border-[#141413] text-xs font-medium text-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0] transition-colors"
+                  className="w-full py-2 rounded-md border border-ink text-xs font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
                 >
                   Preview {card.plan}
                 </button>
@@ -196,22 +196,22 @@ export default function BillingBetaPage() {
       </div>
 
       {/* Beta Program Early-Access Panel */}
-      <div className="rounded-xl border border-[#ddd8cc] bg-white p-5 space-y-4">
+      <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[#0f766e]/10 text-[#0f766e]">
+            <div className="p-2 rounded-lg bg-ok/10 text-ok">
               <FlaskConical className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="font-semibold text-base text-[#141413]">
+              <h2 className="font-semibold text-base text-ink">
                 Beta & Early-Access Program
               </h2>
-              <p className="text-xs text-[#52514c]">
+              <p className="text-xs text-muted">
                 TEAM and ENTERPRISE workspaces can opt into upcoming RepoHive features before GA.
               </p>
             </div>
           </div>
-          <span className="font-mono text-xs text-[#52514c]">
+          <span className="font-mono text-xs text-muted">
             {betaFeatures.filter((b) => b.beta_enabled).length} of {betaFeatures.length} enabled
           </span>
         </div>
@@ -220,17 +220,17 @@ export default function BillingBetaPage() {
           {betaFeatures.map((feat) => (
             <div
               key={feat.key}
-              className="rounded-lg border border-[#ddd8cc] bg-[#faf8f4] p-4 flex items-start justify-between gap-4"
+              className="rounded-lg border border-line bg-surface p-4 flex items-start justify-between gap-4"
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-sm text-[#141413]">{feat.name}</span>
-                  <span className="px-1.5 py-0.5 rounded bg-[#0f766e]/10 text-[#0f766e] font-mono text-[10px] uppercase">
+                  <span className="font-semibold text-sm text-ink">{feat.name}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-ok/10 text-ok font-mono text-[10px] uppercase">
                     Beta
                   </span>
                 </div>
-                <p className="text-xs text-[#52514c] mt-1">{feat.description}</p>
-                <p className="font-mono text-[11px] text-[#52514c] mt-1.5">{feat.key}</p>
+                <p className="text-xs text-muted mt-1">{feat.description}</p>
+                <p className="font-mono text-[11px] text-muted mt-1.5">{feat.key}</p>
               </div>
               {feat.beta_eligible ? (
                 <button
@@ -240,8 +240,8 @@ export default function BillingBetaPage() {
                   onClick={() => handleBetaToggle(feat.key, !feat.beta_enabled)}
                   className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                     feat.beta_enabled
-                      ? "bg-[#0f766e] text-white hover:bg-[#0d635c]"
-                      : "bg-white border border-[#141413] text-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0]"
+                      ? "bg-ok text-white hover:bg-ok-hover"
+                      : "bg-surface border border-ink text-ink hover:bg-contrast hover:text-contrast-fg"
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -252,7 +252,7 @@ export default function BillingBetaPage() {
                       : "Enable Beta"}
                 </button>
               ) : (
-                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#c6bfb0] bg-[#efece4] font-mono text-[11px] text-[#52514c]">
+                <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line-strong bg-stone font-mono text-[11px] text-muted">
                   <Lock className="h-3 w-3" /> TEAM+
                 </span>
               )}
@@ -262,24 +262,24 @@ export default function BillingBetaPage() {
       </div>
 
       {/* Full Feature & Entitlements Matrix */}
-      <div className="rounded-xl border border-[#ddd8cc] bg-white overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#ddd8cc] flex items-center justify-between">
+      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+        <div className="px-5 py-4 border-b border-line flex items-center justify-between">
           <div>
-            <h2 className="font-semibold text-base text-[#141413]">
+            <h2 className="font-semibold text-base text-ink">
               Live Feature & Entitlements Matrix
             </h2>
-            <p className="text-xs text-[#52514c]">
+            <p className="text-xs text-muted">
               Resolved dynamically from plan baseline, beta flags, self-hosted license, and per-tenant overrides.
             </p>
           </div>
-          <span className="font-mono text-xs text-[#52514c]">
+          <span className="font-mono text-xs text-muted">
             {loading ? "Loading..." : `${features.filter((f) => f.allowed).length}/${features.length} unlocked`}
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#efece4] text-xs font-mono uppercase text-[#52514c] border-b border-[#ddd8cc]">
+            <thead className="bg-stone text-xs font-mono uppercase text-muted border-b border-line">
               <tr>
                 <th className="px-4 py-3">Feature</th>
                 <th className="px-4 py-3">Category</th>
@@ -287,14 +287,14 @@ export default function BillingBetaPage() {
                 <th className="px-4 py-3">Access Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#efece4]">
+            <tbody className="divide-y divide-stone">
               {features.map((f) => (
-                <tr key={f.key} className="hover:bg-[#faf8f4]">
+                <tr key={f.key} className="hover:bg-surface">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-[#141413]">{f.name}</div>
-                    <div className="font-mono text-[11px] text-[#52514c]">{f.key}</div>
+                    <div className="font-medium text-ink">{f.name}</div>
+                    <div className="font-mono text-[11px] text-muted">{f.key}</div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs uppercase text-[#52514c]">
+                  <td className="px-4 py-3 font-mono text-xs uppercase text-muted">
                     {f.category}
                   </td>
                   <td className="px-4 py-3">
@@ -302,7 +302,7 @@ export default function BillingBetaPage() {
                   </td>
                   <td className="px-4 py-3">
                     {f.allowed ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/30 font-mono text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-ok/10 text-ok border border-ok/30 font-mono text-[11px]">
                         <Check className="h-3 w-3" />
                         {f.source === "beta" ? "Beta Active" : "Unlocked"}
                       </span>
@@ -312,7 +312,7 @@ export default function BillingBetaPage() {
                         Beta Eligible
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#efece4] text-[#52514c] border border-[#c6bfb0] font-mono text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone text-muted border border-line-strong font-mono text-[11px]">
                         <Lock className="h-3 w-3" />
                         Locked ({f.required_plan})
                       </span>

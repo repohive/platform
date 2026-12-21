@@ -60,28 +60,28 @@ export default function ApprovalsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wider text-[#52514c]">
+          <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Human-in-the-Loop Write Gate
           </p>
-          <h1 className="font-display text-3xl text-[#141413] mt-1">
+          <h1 className="font-display text-3xl text-ink mt-1">
             Approval Queue
           </h1>
-          <p className="text-sm text-[#52514c] mt-1">
+          <p className="text-sm text-muted mt-1">
             When <code className="font-mono">requireApproval</code> is enabled for high-impact agents, Temporal pauses before GitHub writes and surfaces the verified diff here.
           </p>
         </div>
-        <span className="px-3 py-1.5 rounded-md border border-[#ddd8cc] bg-[#efece4] font-mono text-xs text-[#141413]">
+        <span className="px-3 py-1.5 rounded-md border border-line bg-stone font-mono text-xs text-ink">
           {pendingCount} pending review
         </span>
       </div>
 
       {notice && (
-        <div className="rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 px-4 py-2.5 text-sm text-[#0f766e]">
+        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-[#c23e1b]/30 bg-[#c23e1b]/10 px-4 py-2.5 text-sm text-[#c23e1b]">
+        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
           {error}
         </div>
       )}
@@ -92,11 +92,11 @@ export default function ApprovalsPage() {
         description="Require explicit engineer sign-off on verified diffs and sandbox test results before fix, build, or rebase agents push commits or merge pull requests."
       >
         {loading ? (
-          <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 text-sm text-[#52514c]">
+          <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
             Loading approval queue...
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-xl border border-[#ddd8cc] bg-white p-8 text-center text-sm text-[#52514c]">
+          <div className="rounded-xl border border-line bg-surface p-8 text-center text-sm text-muted">
             No runs currently waiting for approval.
           </div>
         ) : (
@@ -104,22 +104,22 @@ export default function ApprovalsPage() {
             {items.map((item) => (
               <div
                 key={item.run_id}
-                className="rounded-xl border border-[#ddd8cc] bg-white p-5 space-y-4"
+                className="rounded-xl border border-line bg-surface p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-[#181816] text-[#f7f5f0] font-mono text-[11px] uppercase">
+                      <span className="px-2 py-0.5 rounded bg-contrast text-contrast-fg font-mono text-[11px] uppercase">
                         {item.agent}
                       </span>
-                      <span className="font-mono text-sm font-semibold text-[#141413]">
+                      <span className="font-mono text-sm font-semibold text-ink">
                         {item.repo_full_name}
                       </span>
-                      <span className="font-mono text-xs text-[#52514c]">
+                      <span className="font-mono text-xs text-muted">
                         base {item.base_sha.slice(0, 7)} · {item.trigger}
                       </span>
                     </div>
-                    <h2 className="text-base font-semibold text-[#141413] mt-2">
+                    <h2 className="text-base font-semibold text-ink mt-2">
                       {item.summary}
                     </h2>
                   </div>
@@ -127,9 +127,9 @@ export default function ApprovalsPage() {
                   <span
                     className={`px-2.5 py-1 rounded-full border font-mono text-[11px] uppercase ${
                       item.decision === "approved"
-                        ? "bg-[#0f766e]/10 text-[#0f766e] border-[#0f766e]/30"
+                        ? "bg-ok/10 text-ok border-ok/30"
                         : item.decision === "rejected"
-                          ? "bg-[#c23e1b]/10 text-[#c23e1b] border-[#c23e1b]/30"
+                          ? "bg-accent/10 text-accent border-accent/30"
                           : "bg-amber-500/10 text-amber-800 border-amber-500/30"
                     }`}
                   >
@@ -138,22 +138,22 @@ export default function ApprovalsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-[#ddd8cc] bg-[#faf8f4] p-3.5">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[#52514c]">
+                  <div className="rounded-lg border border-line bg-surface p-3.5">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-muted">
                       <FileDiff className="h-3.5 w-3.5" /> Diff Summary
                     </div>
-                    <p className="font-mono text-xs text-[#141413] mt-1.5">{item.diff_summary}</p>
+                    <p className="font-mono text-xs text-ink mt-1.5">{item.diff_summary}</p>
                   </div>
-                  <div className="rounded-lg border border-[#ddd8cc] bg-[#faf8f4] p-3.5">
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-[#52514c]">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#0f766e]" /> Sandbox Verification
+                  <div className="rounded-lg border border-line bg-surface p-3.5">
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] uppercase text-muted">
+                      <ShieldCheck className="h-3.5 w-3.5 text-ok" /> Sandbox Verification
                     </div>
                     <ul className="mt-1.5 space-y-1">
                       {(item.checks.length > 0
                         ? item.checks
                         : ["Sandbox verify commands exited 0"]
                       ).map((c) => (
-                        <li key={c} className="font-mono text-xs text-[#0f766e]">
+                        <li key={c} className="font-mono text-xs text-ok">
                           ✓ {c}
                         </li>
                       ))}
@@ -162,12 +162,12 @@ export default function ApprovalsPage() {
                 </div>
 
                 {item.decision === "pending" && (
-                  <div className="pt-2 border-t border-[#efece4] flex flex-wrap items-center justify-end gap-2.5">
+                  <div className="pt-2 border-t border-stone flex flex-wrap items-center justify-end gap-2.5">
                     <button
                       type="button"
                       disabled={busyId === item.run_id}
                       onClick={() => handleDecision(item.run_id, "reject")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#c6bfb0] bg-white text-xs font-medium text-[#141413] hover:border-[#c23e1b] hover:text-[#c23e1b] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-line-strong bg-surface text-xs font-medium text-ink hover:border-accent hover:text-accent disabled:opacity-50"
                     >
                       <XCircle className="h-4 w-4" />
                       Reject & Discard
@@ -176,7 +176,7 @@ export default function ApprovalsPage() {
                       type="button"
                       disabled={busyId === item.run_id}
                       onClick={() => handleDecision(item.run_id, "approve")}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0f766e] text-white text-xs font-medium hover:bg-[#0d635c] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-ok text-white text-xs font-medium hover:bg-ok-hover disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       {busyId === item.run_id ? "Processing..." : "Approve & Push to GitHub"}

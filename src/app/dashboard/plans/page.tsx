@@ -67,43 +67,43 @@ export default function PlansPage() {
     <Shell demo={demo}>
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Plan &amp; Build Board</h1>
-        <p className="text-sm text-[#52514c] mt-1">
+        <p className="text-sm text-muted mt-1">
           Dependency-ordered tasks proposed by the Plan agent and executed by the Build agent.
         </p>
       </div>
 
       <form
         onSubmit={handleCreate}
-        className="mb-6 p-4 rounded-xl border border-[#ddd8cc] bg-white grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+        className="mb-6 p-4 rounded-xl border border-line bg-surface grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
       >
         <div>
-          <label className="block text-xs text-[#52514c] mb-1">Key</label>
+          <label className="block text-xs text-muted mb-1">Key</label>
           <input
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm font-mono"
+            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm font-mono"
           />
         </div>
         <div className="md:col-span-2">
-          <label className="block text-xs text-[#52514c] mb-1">Task Title</label>
+          <label className="block text-xs text-muted mb-1">Task Title</label>
           <input
             value={titleInput}
             onChange={(e) => setTitleInput(e.target.value)}
             placeholder="Add retry backoff metric to Temporal activities"
-            className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm"
+            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
           />
         </div>
         <div>
-          <label className="block text-xs text-[#52514c] mb-1">File Scope</label>
+          <label className="block text-xs text-muted mb-1">File Scope</label>
           <input
             value={scopeInput}
             onChange={(e) => setScopeInput(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm font-mono"
+            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm font-mono"
           />
         </div>
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[#c23e1b] text-white hover:bg-[#a63315]"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent-hover"
         >
           <Plus className="h-4 w-4" />
           Add Task
@@ -111,7 +111,7 @@ export default function PlansPage() {
       </form>
 
       {msg && (
-        <div className="mb-4 px-4 py-2 rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 text-xs text-[#0d635c]">
+        <div className="mb-4 px-4 py-2 rounded-lg border border-ok/30 bg-ok/10 text-xs text-ok-hover">
           {msg}
         </div>
       )}
@@ -122,32 +122,32 @@ export default function PlansPage() {
           return (
             <div
               key={col.key}
-              className="p-4 rounded-xl border border-[#ddd8cc] bg-white space-y-3"
+              className="p-4 rounded-xl border border-line bg-surface space-y-3"
             >
-              <div className="flex items-center justify-between pb-2 border-b border-[#ddd8cc]">
+              <div className="flex items-center justify-between pb-2 border-b border-line">
                 <h2 className="text-sm font-semibold">{col.label}</h2>
-                <span className="text-xs px-2 py-0.5 rounded-full bg-[#efece4] text-[#52514c]">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-stone text-muted">
                   {colItems.length}
                 </span>
               </div>
               {colItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] space-y-2"
+                  className="p-3.5 rounded-lg border border-line bg-paper space-y-2"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-[#c23e1b]">{item.key}</span>
+                    <span className="font-mono text-xs text-accent">{item.key}</span>
                     <StatusBadge status={item.status} />
                   </div>
                   <div className="text-sm font-medium">{item.title}</div>
-                  <div className="text-xs text-[#52514c] font-mono">
+                  <div className="text-xs text-muted font-mono">
                     {item.file_scope.join(", ")}
                   </div>
                   <div className="flex gap-2 pt-1">
                     {col.key === "pending" && (
                       <button
                         onClick={() => void moveStatus(item, "approved")}
-                        className="text-xs px-2.5 py-1 rounded bg-[#c23e1b]/10 text-[#8a260c] border border-[#c23e1b]/30 hover:bg-[#c23e1b]/15"
+                        className="text-xs px-2.5 py-1 rounded bg-accent/10 text-accent-deep border border-accent/30 hover:bg-accent/15"
                       >
                         Approve
                       </button>
@@ -155,7 +155,7 @@ export default function PlansPage() {
                     {col.key === "approved" && (
                       <button
                         onClick={() => void moveStatus(item, "done")}
-                        className="text-xs px-2.5 py-1 rounded bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/30 hover:bg-[#0f766e]/15"
+                        className="text-xs px-2.5 py-1 rounded bg-ok/10 text-ok border border-ok/30 hover:bg-ok/15"
                       >
                         Mark Done
                       </button>
@@ -164,7 +164,7 @@ export default function PlansPage() {
                 </div>
               ))}
               {colItems.length === 0 && (
-                <div className="text-xs text-[#52514c] py-4 text-center">No tasks</div>
+                <div className="text-xs text-muted py-4 text-center">No tasks</div>
               )}
             </div>
           );

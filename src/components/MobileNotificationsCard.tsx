@@ -115,20 +115,20 @@ export function MobileNotificationsCard() {
   const enabledCount = list?.enabled_count ?? 0;
 
   return (
-    <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-4">
+    <div className="rounded-xl border border-line bg-surface p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="p-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-[#c23e1b]">
+          <div className="p-2 rounded-lg bg-paper border border-line text-accent">
             <BellRing className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-semibold text-base text-[#141413]">Mobile Push Notifications</h2>
-            <p className="text-sm text-[#52514c] mt-0.5">
+            <h2 className="font-semibold text-base text-ink">Mobile Push Notifications</h2>
+            <p className="text-sm text-muted mt-0.5">
               Receive instant native alerts for approval requests, failed runs, and kill-switch events.
             </p>
           </div>
         </div>
-        <span className="font-mono text-xs px-2.5 py-1 rounded bg-[#efece4] text-[#141413]">
+        <span className="font-mono text-xs px-2.5 py-1 rounded bg-stone text-ink">
           {loading ? "Checking..." : `${enabledCount} ${enabledCount === 1 ? "device" : "devices"} registered`}
         </span>
       </div>
@@ -138,10 +138,10 @@ export function MobileNotificationsCard() {
           role="status"
           className={`rounded-lg border px-3.5 py-2.5 text-sm ${
             statusTone === "ok"
-              ? "border-[#0f766e]/30 bg-[#0f766e]/10 text-[#0f766e]"
+              ? "border-ok/30 bg-ok/10 text-ok"
               : statusTone === "warn"
                 ? "border-amber-600/30 bg-amber-500/10 text-amber-900"
-                : "border-[#c23e1b]/40 bg-[#c23e1b]/10 text-[#8a260c]"
+                : "border-accent/40 bg-accent/10 text-accent-deep"
           }`}
         >
           {statusMsg}
@@ -154,7 +154,7 @@ export function MobileNotificationsCard() {
             type="button"
             disabled={busy}
             onClick={handleEnablePush}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315] disabled:opacity-60 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-60 transition-colors"
           >
             <Bell className="h-4 w-4" />
             {busy ? "Requesting permission..." : "Enable Push Notifications"}
@@ -162,42 +162,42 @@ export function MobileNotificationsCard() {
           <button
             type="button"
             onClick={handleLocalTest}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-[#c6bfb0] bg-[#f7f5f0] text-[#141413] text-sm font-medium hover:bg-[#efece4] transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-line-strong bg-paper text-ink text-sm font-medium hover:bg-stone transition-colors"
           >
             Send Test Notification
           </button>
         </div>
       ) : (
-        <div className="flex items-start gap-2.5 rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] px-4 py-3 text-sm text-[#52514c]">
-          <Smartphone className="h-4 w-4 mt-0.5 shrink-0 text-[#c23e1b]" />
+        <div className="flex items-start gap-2.5 rounded-lg border border-line bg-paper px-4 py-3 text-sm text-muted">
+          <Smartphone className="h-4 w-4 mt-0.5 shrink-0 text-accent" />
           <span>
             Native push notifications, haptic feedback, and the system share sheet are available in the{" "}
-            <strong className="text-[#141413]">RepoHive iOS &amp; Android app</strong>. Open Settings on your phone to register your device.
+            <strong className="text-ink">RepoHive iOS &amp; Android app</strong>. Open Settings on your phone to register your device.
           </span>
         </div>
       )}
 
       {list && list.devices.length > 0 && (
-        <div className="space-y-2 pt-2 border-t border-[#efece4]">
-          <p className="font-mono text-xs uppercase tracking-wider text-[#52514c]">
+        <div className="space-y-2 pt-2 border-t border-stone">
+          <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Registered Devices
           </p>
           <ul className="space-y-2">
             {list.devices.map((dev) => (
               <li
                 key={dev.id}
-                className="flex items-center justify-between gap-3 rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] px-3.5 py-2.5 text-sm"
+                className="flex items-center justify-between gap-3 rounded-lg border border-line bg-paper px-3.5 py-2.5 text-sm"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded bg-[#181816] text-[#f7f5f0]">
+                    <span className="font-mono text-[11px] uppercase px-1.5 py-0.5 rounded bg-contrast text-contrast-fg">
                       {dev.platform}
                     </span>
-                    <span className="font-medium text-[#141413] truncate">
+                    <span className="font-medium text-ink truncate">
                       {dev.device_name || "RepoHive Mobile Device"}
                     </span>
                   </div>
-                  <p className="font-mono text-xs text-[#52514c] truncate mt-0.5">
+                  <p className="font-mono text-xs text-muted truncate mt-0.5">
                     {dev.token_preview}
                   </p>
                 </div>
@@ -205,7 +205,7 @@ export function MobileNotificationsCard() {
                   type="button"
                   onClick={() => void handleRemove(dev.id)}
                   aria-label="Remove device"
-                  className="p-1.5 rounded text-[#52514c] hover:text-[#c23e1b] hover:bg-white transition-colors"
+                  className="p-1.5 rounded text-muted hover:text-accent hover:bg-surface transition-colors"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

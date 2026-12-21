@@ -6,7 +6,7 @@ export function BrandMark({
   inverted?: boolean;
 }) {
   // 7-facet RepoHive mark: six outer wedge facets around a vermilion hexagonal core.
-  const facet = inverted ? "#F7F5F0" : "#181816";
+  const facet = inverted ? "var(--rh-contrast-fg)" : "var(--rh-ink)";
   return (
     <svg
       viewBox="0 0 32 32"

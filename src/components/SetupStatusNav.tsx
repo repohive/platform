@@ -81,10 +81,10 @@ export function SetupStatusNav() {
   return (
     <section
       aria-label="Workspace setup status"
-      className="px-3 py-3 border-t border-[#ddd8cc] bg-[#e9e5db]/60"
+      className="px-3 py-3 border-t border-line bg-stone/60"
     >
       <div className="flex items-center justify-between gap-2 px-1 mb-2">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-[#52514c]">
+        <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
           Setup
         </span>
         <span
@@ -92,7 +92,7 @@ export function SetupStatusNav() {
             "text-[10px] font-mono px-1.5 py-0.5 rounded border " +
             (allDone
               ? "bg-emerald-600/10 text-emerald-700 border-emerald-600/30"
-              : "bg-[#c23e1b]/10 text-[#8a260c] border-[#c23e1b]/30")
+              : "bg-accent/10 text-accent-deep border-accent/30")
           }
         >
           {allDone ? "All set" : doneCount + "/" + items.length}
@@ -106,7 +106,7 @@ export function SetupStatusNav() {
               href={item.href}
               onClick={() => triggerHaptic("selection")}
               title={item.label + ": " + item.detail}
-              className="group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-transparent hover:border-[#d5cfc1] hover:bg-[#f7f5f0] transition-colors text-xs"
+              className="group flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md border border-transparent hover:border-line hover:bg-paper transition-colors text-xs"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <span
@@ -115,16 +115,16 @@ export function SetupStatusNav() {
                     "h-2 w-2 rounded-full shrink-0 " +
                     (item.configured
                       ? "bg-emerald-600 ring-2 ring-emerald-600/20"
-                      : "bg-[#c23e1b] ring-2 ring-[#c23e1b]/20")
+                      : "bg-accent ring-2 ring-accent/20")
                   }
                 />
-                <span className="font-medium text-[#141413] truncate">{item.label}</span>
+                <span className="font-medium text-ink truncate">{item.label}</span>
               </span>
-              <span className="hidden lg:flex items-center gap-1 text-[11px] text-[#52514c] shrink-0">
+              <span className="hidden lg:flex items-center gap-1 text-[11px] text-muted shrink-0">
                 <span className="truncate max-w-[78px]">
                   {item.configured ? "Ready" : "Set up"}
                 </span>
-                <ChevronRight className="h-3 w-3 text-[#7a7870] group-hover:text-[#141413] transition-colors" />
+                <ChevronRight className="h-3 w-3 text-muted group-hover:text-ink transition-colors" />
               </span>
             </Link>
           </li>

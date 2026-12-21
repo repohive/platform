@@ -71,7 +71,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f7f5f0] text-[#52514c]">
+      <div className="min-h-screen flex items-center justify-center bg-paper text-muted">
         <div className="text-sm font-mono">Verifying workspace session...</div>
       </div>
     );
@@ -79,7 +79,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (!session) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#f7f5f0] text-[#52514c]">
+      <div className="min-h-screen flex items-center justify-center bg-paper text-muted">
         <div className="text-sm font-mono">Redirecting to sign in...</div>
       </div>
     );

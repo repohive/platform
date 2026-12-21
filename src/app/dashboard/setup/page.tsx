@@ -51,9 +51,9 @@ const PRESETS: Array<{ id: StackPreset; label: string; cmds: string }> = [
 // Wizard buttons: consistent 44px touch targets, single-line labels, never shrink into neighbors.
 const BTN_BASE =
   "inline-flex items-center justify-center gap-2 min-h-11 whitespace-nowrap rounded-md px-4 py-2.5 text-sm font-medium transition-colors";
-const BTN_BACK = `${BTN_BASE} w-full sm:w-auto border border-[#c6bfb0] text-[#52514c] hover:text-[#141413]`;
-const BTN_SECONDARY = `${BTN_BASE} w-full sm:w-auto border border-[#141413] hover:bg-[#141413] hover:text-[#f7f5f0]`;
-const BTN_PRIMARY = `${BTN_BASE} w-full sm:w-auto bg-[#c23e1b] text-white hover:bg-[#a63315] disabled:opacity-60`;
+const BTN_BACK = `${BTN_BASE} w-full sm:w-auto border border-line-strong text-muted hover:text-ink`;
+const BTN_SECONDARY = `${BTN_BASE} w-full sm:w-auto border border-ink hover:bg-contrast hover:text-contrast-fg`;
+const BTN_PRIMARY = `${BTN_BASE} w-full sm:w-auto bg-accent text-white hover:bg-accent-hover disabled:opacity-60`;
 // Mobile: stacked, primary CTA on top (DOM order is reversed visually); desktop: Back left, actions right.
 const ACTION_BAR = "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2";
 const ACTION_GROUP = "flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto";
@@ -77,12 +77,12 @@ export default function GuidedSetupPage() {
   const manifestFormRef = useRef<HTMLFormElement | null>(null);
 
   // Step 2: LLM / BYOK
-  const [llmMode, setLlmMode] = useState<"managed" | "byok">("byok");
+  const llmMode = "byok" as const;
   const [defaultModel, setDefaultModel] = useState("openai/gpt-4o-mini");
   const [openaiKey, setOpenaiKey] = useState("");
   const [anthropicKey, setAnthropicKey] = useState("");
   const [openrouterKey, setOpenrouterKey] = useState("");
-  const [testProvider, setTestProvider] = useState<"openai" | "anthropic" | "openrouter" | "managed">("openai");
+  const [testProvider, setTestProvider] = useState<"openai" | "anthropic" | "openrouter">("openai");
   const [testResult, setTestResult] = useState<LlmTestResponse | null>(null);
 
   // Step 3: Repos & Guardrails
@@ -116,7 +116,6 @@ export default function GuidedSetupPage() {
       setSettings(ws);
       setManualAppId(ws.github_app_id ?? "");
       setManualSlug(ws.github_app_slug ?? "");
-      setLlmMode(ws.llm_mode);
       setDefaultModel(ws.default_model);
     }
     setRepos(rp.data);
@@ -197,7 +196,7 @@ export default function GuidedSetupPage() {
     setTestResult(null);
     try {
       const res = await testLlmSettings({
-        provider: llmMode === "managed" ? "managed" : testProvider,
+        provider: testProvider,
         model: defaultModel,
       });
       setTestResult(res);
@@ -327,12 +326,12 @@ export default function GuidedSetupPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2 border-b border-[#ddd8cc] pb-6">
-        <p className="font-mono text-xs text-[#52514c]">Guided Setup Wizard</p>
-        <h1 className="font-display text-4xl text-[#141413]">
+      <header className="space-y-2 border-b border-line pb-6">
+        <p className="font-mono text-xs text-muted">Guided Setup Wizard</p>
+        <h1 className="font-display text-4xl text-ink">
           Activate RepoHive bots without touching .env
         </h1>
-        <p className="text-sm text-[#52514c] max-w-2xl">
+        <p className="text-sm text-muted max-w-2xl">
           Connect GitHub, encrypt your LLM keys, pick your repositories (including 1-click
           self-dogfooding), and open a validated <code className="font-mono text-xs">.agents/</code> setup PR.
         </p>
@@ -352,27 +351,27 @@ export default function GuidedSetupPage() {
               onClick={() => (t.id === 4 ? void generatePreviewAndAdvance() : setStep(t.id))}
               className={`text-left px-4 py-3 rounded-lg border transition-colors flex items-center justify-between gap-2 ${
                 active
-                  ? "bg-[#181816] text-[#f7f5f0] border-[#181816]"
-                  : "bg-white text-[#141413] border-[#ddd8cc] hover:border-[#141413]"
+                  ? "bg-contrast text-contrast-fg border-contrast"
+                  : "bg-surface text-ink border-line hover:border-ink"
               }`}
             >
               <span className="flex min-w-0 items-center gap-2 text-xs sm:text-sm font-medium">
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{t.label}</span>
               </span>
-              {t.done && <CheckCircle2 className="h-4 w-4 text-[#0f766e] shrink-0" />}
+              {t.done && <CheckCircle2 className="h-4 w-4 text-ok shrink-0" />}
             </button>
           );
         })}
       </div>
 
       {banner && (
-        <div role="status" className="rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 px-4 py-3 text-sm text-[#0f766e]">
+        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
           {banner}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-[#c23e1b]/40 bg-[#c23e1b]/10 px-4 py-3 text-sm text-[#8a260c]">
+        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent-deep">
           {error}
         </div>
       )}
@@ -380,12 +379,12 @@ export default function GuidedSetupPage() {
       {/* STEP 1: Connect GitHub */}
       {step === 1 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-6 space-y-5">
+          <div className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-5">
             <div className="space-y-1">
-              <h2 className="font-semibold text-base text-[#141413]">
-                Option A · Managed SaaS Install
+              <h2 className="font-semibold text-base text-ink">
+                Option A · RepoHive Cloud Install
               </h2>
-              <p className="text-sm text-[#52514c]">
+              <p className="text-sm text-muted">
                 Install the hosted RepoHive GitHub App directly on your GitHub organization or
                 personal repositories.
               </p>
@@ -394,43 +393,43 @@ export default function GuidedSetupPage() {
               href={`https://github.com/apps/${status?.github_app_slug || "repohive"}/installations/new`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-md bg-[#181816] text-[#f7f5f0] text-sm font-medium hover:bg-[#2c2c28]"
+              className="inline-flex w-full sm:w-auto min-h-11 items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-md bg-contrast text-contrast-fg text-sm font-medium hover:bg-contrast-hover"
             >
               Install GitHub App
               <ExternalLink className="h-4 w-4" />
             </a>
 
-            <div className="border-t border-[#efece4] pt-5 space-y-4">
+            <div className="border-t border-stone pt-5 space-y-4">
               <div className="space-y-1">
-                <h2 className="font-semibold text-base text-[#141413]">
+                <h2 className="font-semibold text-base text-ink">
                   Option B · Self-Hosted 1-Click GitHub App Manifest
                 </h2>
-                <p className="text-sm text-[#52514c]">
+                <p className="text-sm text-muted">
                   Automatically registers a private GitHub App with the exact webhook URL and
                   permissions, then encrypts and saves its PEM key &amp; webhook secret in Postgres.
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label htmlFor="manifest-app-name" className="block text-xs font-medium text-[#141413]">
+                  <label htmlFor="manifest-app-name" className="block text-xs font-medium text-ink">
                     App name
                   </label>
                   <input
                     id="manifest-app-name"
                     value={appName}
                     onChange={(e) => setAppName(e.target.value)}
-                    className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm"
+                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label htmlFor="manifest-public-url" className="block text-xs font-medium text-[#141413]">
+                  <label htmlFor="manifest-public-url" className="block text-xs font-medium text-ink">
                     Public API URL
                   </label>
                   <input
                     id="manifest-public-url"
                     value={publicUrl}
                     onChange={(e) => setPublicUrl(e.target.value)}
-                    className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                   />
                 </div>
               </div>
@@ -457,13 +456,13 @@ export default function GuidedSetupPage() {
 
           <form
             onSubmit={handleSaveManualGithub}
-            className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-6 space-y-4"
+            className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4"
           >
             <div className="space-y-1">
-              <h2 className="font-semibold text-base text-[#141413]">
+              <h2 className="font-semibold text-base text-ink">
                 Option C · Manual GitHub App Credentials
               </h2>
-              <p className="text-sm text-[#52514c]">
+              <p className="text-sm text-muted">
                 Already created a GitHub App? Paste its credentials here—stored encrypted via AES-GCM.
               </p>
             </div>
@@ -475,7 +474,7 @@ export default function GuidedSetupPage() {
                   value={manualAppId}
                   onChange={(e) => setManualAppId(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1">
@@ -485,7 +484,7 @@ export default function GuidedSetupPage() {
                   value={manualSlug}
                   onChange={(e) => setManualSlug(e.target.value)}
                   placeholder="repohive-bot"
-                  className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                 />
               </div>
             </div>
@@ -493,7 +492,7 @@ export default function GuidedSetupPage() {
               <label htmlFor="gh-wh-secret" className="block text-xs font-medium">
                 Webhook Secret{" "}
                 {settings?.github_webhook_secret_configured && (
-                  <span className="font-mono text-[#0f766e]">({settings.github_webhook_secret_hint})</span>
+                  <span className="font-mono text-ok">({settings.github_webhook_secret_hint})</span>
                 )}
               </label>
               <input
@@ -502,14 +501,14 @@ export default function GuidedSetupPage() {
                 value={manualWebhookSecret}
                 onChange={(e) => setManualWebhookSecret(e.target.value)}
                 placeholder="whsec_..."
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
             <div className="space-y-1">
               <label htmlFor="gh-pem" className="block text-xs font-medium">
                 Private Key PEM{" "}
                 {settings?.github_private_key_configured && (
-                  <span className="font-mono text-[#0f766e]">(configured)</span>
+                  <span className="font-mono text-ok">(configured)</span>
                 )}
               </label>
               <textarea
@@ -518,7 +517,7 @@ export default function GuidedSetupPage() {
                 value={manualPem}
                 onChange={(e) => setManualPem(e.target.value)}
                 placeholder="-----BEGIN RSA PRIVATE KEY-----"
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
               />
             </div>
             <div className={ACTION_BAR}>
@@ -537,30 +536,16 @@ export default function GuidedSetupPage() {
       {step === 2 && (
         <form
           onSubmit={handleSaveLlm}
-          className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6"
+          className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#efece4] pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone pb-4">
             <div>
-              <h2 className="font-semibold text-base text-[#141413]">LLM Routing &amp; BYOK Keys</h2>
-              <p className="text-sm text-[#52514c]">
-                Choose managed cloud routing or supply your own encrypted provider API keys.
+              <h2 className="font-semibold text-base text-ink">LLM Routing &amp; BYOK Keys</h2>
+              <p className="text-sm text-muted">
+                Add your own OpenAI, Anthropic, or OpenRouter API key. Keys are encrypted at rest.
               </p>
             </div>
-            <div className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto rounded-lg border border-[#ddd8cc] bg-[#f7f5f0] p-1">
-              {(["byok", "managed"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  aria-pressed={llmMode === m}
-                  onClick={() => setLlmMode(m)}
-                  className={`inline-flex min-h-11 sm:min-h-0 items-center justify-center text-center px-2 sm:px-3.5 py-1.5 rounded-md text-[11px] min-[380px]:text-xs font-medium uppercase whitespace-nowrap ${
-                    llmMode === m ? "bg-[#181816] text-[#f7f5f0]" : "text-[#52514c]"
-                  }`}
-                >
-                  {m === "byok" ? "Bring Your Own Key" : "Managed Cloud"}
-                </button>
-              ))}
-            </div>
+            <span className="font-mono text-[11px] uppercase px-2 py-1 rounded bg-stone text-muted">Bring Your Own Key</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -570,7 +555,7 @@ export default function GuidedSetupPage() {
                 id="llm-model"
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2.5 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
               >
                 <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
                 <option value="openai/gpt-4o">openai/gpt-4o</option>
@@ -585,12 +570,11 @@ export default function GuidedSetupPage() {
                   id="test-provider"
                   value={testProvider}
                   onChange={(e) => setTestProvider(e.target.value as typeof testProvider)}
-                  className="w-full min-w-0 min-[400px]:flex-1 min-h-11 rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2.5 text-sm"
+                  className="w-full min-w-0 min-[400px]:flex-1 min-h-11 rounded-md border border-line-strong bg-paper px-3 py-2.5 text-sm"
                 >
                   <option value="openai">OpenAI</option>
                   <option value="anthropic">Anthropic</option>
                   <option value="openrouter">OpenRouter</option>
-                  <option value="managed">Managed Cloud</option>
                 </select>
                 <button
                   type="button"
@@ -603,13 +587,13 @@ export default function GuidedSetupPage() {
             </div>
           </div>
 
-          {llmMode === "byok" && (
+          {true && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="key-openai" className="block text-xs font-medium">
                   OpenAI API Key{" "}
                   {settings?.openai_configured && (
-                    <span className="font-mono text-[#0f766e]">({settings.openai_key_hint})</span>
+                    <span className="font-mono text-ok">({settings.openai_key_hint})</span>
                   )}
                 </label>
                 <input
@@ -618,14 +602,14 @@ export default function GuidedSetupPage() {
                   value={openaiKey}
                   onChange={(e) => setOpenaiKey(e.target.value)}
                   placeholder="sk-proj-..."
-                  className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="key-anthropic" className="block text-xs font-medium">
                   Anthropic API Key{" "}
                   {settings?.anthropic_configured && (
-                    <span className="font-mono text-[#0f766e]">({settings.anthropic_key_hint})</span>
+                    <span className="font-mono text-ok">({settings.anthropic_key_hint})</span>
                   )}
                 </label>
                 <input
@@ -634,14 +618,14 @@ export default function GuidedSetupPage() {
                   value={anthropicKey}
                   onChange={(e) => setAnthropicKey(e.target.value)}
                   placeholder="sk-ant-..."
-                  className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                 />
               </div>
               <div className="space-y-1.5">
                 <label htmlFor="key-openrouter" className="block text-xs font-medium">
                   OpenRouter API Key{" "}
                   {settings?.openrouter_configured && (
-                    <span className="font-mono text-[#0f766e]">({settings.openrouter_key_hint})</span>
+                    <span className="font-mono text-ok">({settings.openrouter_key_hint})</span>
                   )}
                 </label>
                 <input
@@ -650,7 +634,7 @@ export default function GuidedSetupPage() {
                   value={openrouterKey}
                   onChange={(e) => setOpenrouterKey(e.target.value)}
                   placeholder="sk-or-..."
-                  className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
                 />
               </div>
             </div>
@@ -661,8 +645,8 @@ export default function GuidedSetupPage() {
               role="status"
               className={`rounded-lg border px-4 py-3 text-sm ${
                 testResult.ok
-                  ? "border-[#0f766e]/30 bg-[#0f766e]/10 text-[#0f766e]"
-                  : "border-[#c23e1b]/40 bg-[#c23e1b]/10 text-[#8a260c]"
+                  ? "border-ok/30 bg-ok/10 text-ok"
+                  : "border-accent/40 bg-accent/10 text-accent-deep"
               }`}
             >
               <span className="font-mono text-xs mr-2">[{testResult.latency_ms}ms]</span>
@@ -688,7 +672,7 @@ export default function GuidedSetupPage() {
 
       {/* STEP 3: Repos, Bots & Guardrails */}
       {step === 3 && (
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6">
+        <div className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label htmlFor="select-repo" className="block text-sm font-medium">
@@ -698,7 +682,7 @@ export default function GuidedSetupPage() {
                 id="select-repo"
                 value={selectedRepoId}
                 onChange={(e) => setSelectedRepoId(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2.5 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
               >
                 {repos.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -708,13 +692,13 @@ export default function GuidedSetupPage() {
               </select>
             </div>
 
-            <div className="rounded-lg border border-[#181816] bg-[#181816] text-[#f7f5f0] p-4 flex items-center justify-between gap-4">
+            <div className="rounded-lg border border-panel bg-panel text-panel-fg p-4 flex items-center justify-between gap-4">
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1.5 text-sm font-medium">
-                  <Sparkles className="h-4 w-4 text-[#e05a33]" />
+                  <Sparkles className="h-4 w-4 text-accent" />
                   Self-Dogfood Mode
                 </div>
-                <p className="text-xs text-[#b8b3a6]">
+                <p className="text-xs text-panel-muted">
                   Let RepoHive maintain this repository automatically with its own agents.
                 </p>
               </div>
@@ -723,7 +707,7 @@ export default function GuidedSetupPage() {
                 aria-label="Enable Self-Dogfood Mode"
                 checked={selfDogfood}
                 onChange={(e) => setSelfDogfood(e.target.checked)}
-                className="h-5 w-5 accent-[#c23e1b] cursor-pointer"
+                className="h-5 w-5 accent-accent cursor-pointer"
               />
             </div>
           </div>
@@ -738,19 +722,19 @@ export default function GuidedSetupPage() {
                     key={a.id}
                     className={`cursor-pointer rounded-lg border p-3 flex items-start gap-2.5 transition-colors ${
                       checked
-                        ? "border-[#141413] bg-[#f7f5f0]"
-                        : "border-[#ddd8cc] bg-white opacity-75"
+                        ? "border-ink bg-paper"
+                        : "border-line bg-surface opacity-75"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleAgent(a.id)}
-                      className="mt-0.5 accent-[#c23e1b]"
+                      className="mt-0.5 accent-accent"
                     />
                     <div>
-                      <div className="text-xs font-semibold text-[#141413]">{a.label}</div>
-                      <div className="text-[11px] text-[#52514c] leading-snug">{a.desc}</div>
+                      <div className="text-xs font-semibold text-ink">{a.label}</div>
+                      <div className="text-[11px] text-muted leading-snug">{a.desc}</div>
                     </div>
                   </label>
                 );
@@ -768,8 +752,8 @@ export default function GuidedSetupPage() {
                   onClick={() => selectPreset(p.id)}
                   className={`px-3.5 py-2 rounded-md border text-xs font-medium transition-colors ${
                     stackPreset === p.id
-                      ? "bg-[#181816] text-[#f7f5f0] border-[#181816]"
-                      : "bg-[#f7f5f0] text-[#141413] border-[#c6bfb0]"
+                      ? "bg-contrast text-contrast-fg border-contrast"
+                      : "bg-paper text-ink border-line-strong"
                   }`}
                 >
                   {p.label}
@@ -788,7 +772,7 @@ export default function GuidedSetupPage() {
                 rows={3}
                 value={verifyCommands}
                 onChange={(e) => setVerifyCommands(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -799,7 +783,7 @@ export default function GuidedSetupPage() {
                 id="allow-paths"
                 value={allowPaths}
                 onChange={(e) => setAllowPaths(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
               />
               <label htmlFor="deny-paths" className="block text-xs font-medium pt-2">
                 Denied path globs
@@ -808,7 +792,7 @@ export default function GuidedSetupPage() {
                 id="deny-paths"
                 value={denyPaths}
                 onChange={(e) => setDenyPaths(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
               />
             </div>
             <div className="space-y-2">
@@ -817,7 +801,7 @@ export default function GuidedSetupPage() {
                   type="checkbox"
                   checked={autoMerge}
                   onChange={(e) => setAutoMerge(e.target.checked)}
-                  className="accent-[#c23e1b]"
+                  className="accent-accent"
                 />
                 Allow auto-merge for verified safe paths
               </label>
@@ -826,7 +810,7 @@ export default function GuidedSetupPage() {
                 value={autoMergePaths}
                 disabled={!autoMerge}
                 onChange={(e) => setAutoMergePaths(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-xs font-mono disabled:opacity-50"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono disabled:opacity-50"
               />
             </div>
           </div>
@@ -848,13 +832,13 @@ export default function GuidedSetupPage() {
 
       {/* STEP 4: Preview & Deploy */}
       {step === 4 && (
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-4 sm:p-8 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#efece4] pb-4">
+        <div className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone pb-4">
             <div>
-              <h2 className="font-semibold text-base text-[#141413]">
+              <h2 className="font-semibold text-base text-ink">
                 Preview generated configuration for {preview?.full_name}
               </h2>
-              <p className="text-sm text-[#52514c]">
+              <p className="text-sm text-muted">
                 Branch <code className="font-mono text-xs">{preview?.branch || "repohive/setup-agents"}</code> ·{" "}
                 {preview?.files.length ?? 0} validated files ready
               </p>
@@ -871,7 +855,7 @@ export default function GuidedSetupPage() {
           </div>
 
           {deployed && (
-            <div className="rounded-lg border border-[#0f766e]/40 bg-[#0f766e]/10 p-4 text-sm text-[#0f766e] space-y-1">
+            <div className="rounded-lg border border-ok/40 bg-ok/10 p-4 text-sm text-ok space-y-1">
               <div className="font-semibold">Status: {deployed.status}</div>
               <div>{deployed.message}</div>
               {deployed.pr_url && (
@@ -898,15 +882,15 @@ export default function GuidedSetupPage() {
                     onClick={() => setActiveFileIdx(idx)}
                     className={`max-w-full break-all px-3 py-1.5 min-h-9 rounded-md font-mono text-xs border ${
                       activeFileIdx === idx
-                        ? "bg-[#181816] text-[#f7f5f0] border-[#181816]"
-                        : "bg-[#f7f5f0] text-[#52514c] border-[#ddd8cc]"
+                        ? "bg-contrast text-contrast-fg border-contrast"
+                        : "bg-paper text-muted border-line"
                     }`}
                   >
                     {f.path}
                   </button>
                 ))}
               </div>
-              <pre className="rounded-lg bg-[#181816] text-[#e8e4da] p-4 text-xs overflow-x-auto max-h-96 leading-relaxed">
+              <pre className="rounded-lg bg-panel text-panel-fg p-4 text-xs overflow-x-auto max-h-96 leading-relaxed">
                 <code>{preview.files[activeFileIdx]?.content}</code>
               </pre>
             </div>

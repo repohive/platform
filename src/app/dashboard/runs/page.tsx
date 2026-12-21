@@ -89,21 +89,21 @@ export default function OverviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Agent Runs</h1>
-          <p className="text-sm text-[#52514c] mt-1">
+          <p className="text-sm text-muted mt-1">
             Monitor autonomous triage, fix, review, rebase, dependency bump, plan, and build workflows.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-[#ddd8cc] bg-white hover:bg-[#e5e0d4]"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-line bg-surface hover:bg-stone-hover"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
           <button
             onClick={() => setShowTrigger((v) => !v)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-[#c23e1b] text-white hover:bg-[#a63315]"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent-hover"
           >
             <Play className="h-4 w-4" />
             Trigger Run
@@ -112,7 +112,7 @@ export default function OverviewPage() {
       </div>
 
       {triggerMsg && (
-        <div className="mb-4 px-4 py-2.5 rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 text-sm text-[#0d635c]">
+        <div className="mb-4 px-4 py-2.5 rounded-lg border border-ok/30 bg-ok/10 text-sm text-ok-hover">
           {triggerMsg}
         </div>
       )}
@@ -120,14 +120,14 @@ export default function OverviewPage() {
       {showTrigger && (
         <form
           onSubmit={handleTrigger}
-          className="mb-6 p-5 rounded-xl border border-[#ddd8cc] bg-white grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
+          className="mb-6 p-5 rounded-xl border border-line bg-surface grid grid-cols-1 md:grid-cols-4 gap-4 items-end"
         >
           <div>
-            <label className="block text-xs text-[#52514c] mb-1">Repository</label>
+            <label className="block text-xs text-muted mb-1">Repository</label>
             <select
               value={triggerRepo}
               onChange={(e) => setTriggerRepo(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
             >
               {repos.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -137,11 +137,11 @@ export default function OverviewPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs text-[#52514c] mb-1">Agent</label>
+            <label className="block text-xs text-muted mb-1">Agent</label>
             <select
               value={triggerAgent}
               onChange={(e) => setTriggerAgent(e.target.value as AgentName)}
-              className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
             >
               {ALL_AGENTS.map((a) => (
                 <option key={a} value={a}>
@@ -151,17 +151,17 @@ export default function OverviewPage() {
             </select>
           </div>
           <div>
-            <label className="block text-xs text-[#52514c] mb-1">Task / Prompt</label>
+            <label className="block text-xs text-muted mb-1">Task / Prompt</label>
             <input
               value={triggerRequest}
               onChange={(e) => setTriggerRequest(e.target.value)}
               placeholder="e.g. Fix flaky webhook retry test"
-              className="w-full px-3 py-2 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc] text-sm"
+              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#0f766e] text-white hover:bg-[#0d635c]"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-ok text-white hover:bg-ok-hover"
           >
             Start Workflow
           </button>
@@ -177,7 +177,7 @@ export default function OverviewPage() {
           sub={usage?.limits ? `of ${usage.limits.sandbox_minutes} min/mo` : "Self-hosted unlimited"}
         />
         <KpiCard
-          label="Managed Tokens"
+          label="LLM Tokens"
           value={usage ? (usage.tokens_in + usage.tokens_out).toLocaleString() : "—"}
           sub={usage ? `Est. $${usage.cost_usd} USD` : ""}
         />
@@ -187,7 +187,7 @@ export default function OverviewPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg bg-white border border-[#ddd8cc] text-sm"
+          className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
         >
           {STATUSES.map((s) => (
             <option key={s || "all"} value={s}>
@@ -198,7 +198,7 @@ export default function OverviewPage() {
         <select
           value={agentFilter}
           onChange={(e) => setAgentFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg bg-white border border-[#ddd8cc] text-sm"
+          className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
         >
           <option value="">All Agents</option>
           {ALL_AGENTS.map((a) => (
@@ -209,10 +209,10 @@ export default function OverviewPage() {
         </select>
       </div>
 
-      <div className="rounded-xl border border-[#ddd8cc] bg-white overflow-hidden">
+      <div className="rounded-xl border border-line bg-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-[#efece4] text-xs uppercase text-[#52514c] border-b border-[#ddd8cc]">
+            <thead className="bg-stone text-xs uppercase text-muted border-b border-line">
               <tr>
                 <th className="px-4 py-3">Run</th>
                 <th className="px-4 py-3">Repository</th>
@@ -222,25 +222,25 @@ export default function OverviewPage() {
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#efece4]">
+            <tbody className="divide-y divide-stone">
               {runs.map((run) => (
-                <tr key={run.id} className="hover:bg-[#faf8f4] transition-colors">
+                <tr key={run.id} className="hover:bg-surface transition-colors">
                   <td className="px-4 py-3 font-mono text-xs">
                     <Link
                       href={`/dashboard/runs/${run.id}`}
-                      className="text-[#c23e1b] hover:underline font-medium"
+                      className="text-accent hover:underline font-medium"
                     >
                       {run.id.slice(0, 8)}
                     </Link>
                   </td>
                   <td className="px-4 py-3">{repoMap.get(run.repo_id) ?? run.repo_id.slice(0, 8)}</td>
                   <td className="px-4 py-3">
-                    <span className="px-2 py-0.5 rounded bg-[#efece4] border border-[#ddd8cc] font-mono text-xs">
+                    <span className="px-2 py-0.5 rounded bg-stone border border-line font-mono text-xs">
                       {run.agent}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-[#52514c] max-w-xs truncate">{run.trigger}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-[#52514c]">
+                  <td className="px-4 py-3 text-muted max-w-xs truncate">{run.trigger}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-muted">
                     {run.base_sha.slice(0, 7)}
                   </td>
                   <td className="px-4 py-3">
@@ -248,7 +248,7 @@ export default function OverviewPage() {
                       <StatusBadge status={run.status} />
                       {run.status === "VERIFYING" && (
                         <span title="May require maintainer approval">
-                          <ShieldAlert className="h-4 w-4 text-[#b45309]" />
+                          <ShieldAlert className="h-4 w-4 text-warn" />
                         </span>
                       )}
                     </div>
@@ -257,7 +257,7 @@ export default function OverviewPage() {
               ))}
               {runs.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-[#52514c]">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted">
                     No runs match the current filter.
                   </td>
                 </tr>
@@ -272,10 +272,10 @@ export default function OverviewPage() {
 
 function KpiCard({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="p-4 rounded-xl border border-[#ddd8cc] bg-white">
-      <div className="text-xs text-[#52514c] uppercase tracking-wider">{label}</div>
+    <div className="p-4 rounded-xl border border-line bg-surface">
+      <div className="text-xs text-muted uppercase tracking-wider">{label}</div>
       <div className="text-2xl font-semibold mt-1">{value}</div>
-      <div className="text-xs text-[#52514c] mt-1">{sub}</div>
+      <div className="text-xs text-muted mt-1">{sub}</div>
     </div>
   );
 }

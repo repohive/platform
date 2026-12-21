@@ -41,7 +41,7 @@ function WorkspaceSettingsContent() {
   const [webhookSecret, setWebhookSecret] = useState("");
 
   // LLM
-  const [llmMode, setLlmMode] = useState<"managed" | "byok">("byok");
+  const llmMode = "byok" as const;
   const [defaultModel, setDefaultModel] = useState("openai/gpt-4o-mini");
   const [fallbacks, setFallbacks] = useState("");
   const [openaiKey, setOpenaiKey] = useState("");
@@ -64,7 +64,6 @@ function WorkspaceSettingsContent() {
         setWs(data);
         setAppId(data.github_app_id ?? "");
         setAppSlug(data.github_app_slug ?? "");
-        setLlmMode(data.llm_mode);
         setDefaultModel(data.default_model);
         setFallbacks(data.fallback_models.join(", "));
         setDriver(data.sandbox_driver);
@@ -138,7 +137,7 @@ function WorkspaceSettingsContent() {
     setLlmTest(null);
     try {
       const res = await testLlmSettings({
-        provider: llmMode === "managed" ? "managed" : "openai",
+        provider: "openai",
         model: defaultModel,
       });
       setLlmTest(res);
@@ -157,15 +156,15 @@ function WorkspaceSettingsContent() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2 border-b border-[#ddd8cc] pb-6">
-        <p className="font-mono text-xs text-[#52514c]">Workspace Settings</p>
-        <h1 className="font-display text-4xl text-[#141413]">Configuration &amp; Secrets</h1>
-        <p className="text-sm text-[#52514c]">
+      <header className="space-y-2 border-b border-line pb-6">
+        <p className="font-mono text-xs text-muted">Workspace Settings</p>
+        <h1 className="font-display text-4xl text-ink">Configuration &amp; Secrets</h1>
+        <p className="text-sm text-muted">
           Workspace credentials (GitHub App & LLM API keys) are configured exclusively here in the UI — never via server .env files — and stored with tenant-bound AES-GCM encryption.
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-2 border-b border-[#ddd8cc] pb-4" role="tablist">
+      <div className="flex flex-wrap gap-2 border-b border-line pb-4" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -180,8 +179,8 @@ function WorkspaceSettingsContent() {
             }}
             className={`px-3.5 py-2 rounded-md text-sm font-medium transition-colors ${
               tab === t.id
-                ? "bg-[#181816] text-[#f7f5f0]"
-                : "bg-white text-[#52514c] border border-[#ddd8cc] hover:text-[#141413]"
+                ? "bg-contrast text-contrast-fg"
+                : "bg-surface text-muted border border-line hover:text-ink"
             }`}
           >
             {t.label}
@@ -190,30 +189,30 @@ function WorkspaceSettingsContent() {
       </div>
 
       {notice && (
-        <div role="status" className="rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 px-4 py-3 text-sm text-[#0f766e]">
+        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
           {notice}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-[#c23e1b]/40 bg-[#c23e1b]/10 px-4 py-3 text-sm text-[#8a260c]">
+        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent-deep">
           {error}
         </div>
       )}
 
       {tab === "account" && (
         <div className="space-y-6">
-        <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-4">
+        <div className="rounded-xl border border-line bg-surface p-6 space-y-4">
           <h2 className="font-semibold text-base">Account &amp; Tenant Identity</h2>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div className="p-4 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc]">
-              <dt className="text-xs text-[#52514c]">Signed-in user</dt>
+            <div className="p-4 rounded-lg bg-paper border border-line">
+              <dt className="text-xs text-muted">Signed-in user</dt>
               <dd className="font-medium mt-1">{session?.user?.name}</dd>
-              <dd className="font-mono text-xs text-[#52514c] mt-0.5">{session?.user?.email}</dd>
+              <dd className="font-mono text-xs text-muted mt-0.5">{session?.user?.email}</dd>
             </div>
-            <div className="p-4 rounded-lg bg-[#f7f5f0] border border-[#ddd8cc]">
-              <dt className="text-xs text-[#52514c]">Workspace slug &amp; plan</dt>
+            <div className="p-4 rounded-lg bg-paper border border-line">
+              <dt className="text-xs text-muted">Workspace slug &amp; plan</dt>
               <dd className="font-mono text-sm font-medium mt-1">{session?.tenant?.slug}</dd>
-              <dd className="font-mono text-xs text-[#52514c] mt-0.5">
+              <dd className="font-mono text-xs text-muted mt-0.5">
                 {session?.tenant?.mode} · {session?.tenant?.plan} · role: {session?.role}
               </dd>
             </div>
@@ -224,10 +223,10 @@ function WorkspaceSettingsContent() {
       )}
 
       {tab === "github" && (
-        <form onSubmit={saveGithub} className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-5">
+        <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-base">GitHub App &amp; Webhook Health</h2>
-            <span className="font-mono text-xs px-2.5 py-1 rounded bg-[#efece4] text-[#52514c]">
+            <span className="font-mono text-xs px-2.5 py-1 rounded bg-stone text-muted">
               {ws?.github_private_key_configured ? "PEM configured" : "PEM missing"}
             </span>
           </div>
@@ -238,7 +237,7 @@ function WorkspaceSettingsContent() {
                 id="s-gh-id"
                 value={appId}
                 onChange={(e) => setAppId(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -247,7 +246,7 @@ function WorkspaceSettingsContent() {
                 id="s-gh-slug"
                 value={appSlug}
                 onChange={(e) => setAppSlug(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
               />
             </div>
           </div>
@@ -255,7 +254,7 @@ function WorkspaceSettingsContent() {
             <label htmlFor="s-gh-wh" className="block text-sm font-medium">
               Rotate Webhook Secret{" "}
               {ws?.github_webhook_secret_hint && (
-                <span className="font-mono text-xs text-[#0f766e]">({ws.github_webhook_secret_hint})</span>
+                <span className="font-mono text-xs text-ok">({ws.github_webhook_secret_hint})</span>
               )}
             </label>
             <input
@@ -264,14 +263,14 @@ function WorkspaceSettingsContent() {
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}
               placeholder="Leave blank to keep existing"
-              className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2 text-sm font-mono"
+              className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
             />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="s-gh-pem" className="block text-sm font-medium">
               Replace Private Key PEM{" "}
               {ws?.github_private_key_hint && (
-                <span className="font-mono text-xs text-[#0f766e]">({ws.github_private_key_hint})</span>
+                <span className="font-mono text-xs text-ok">({ws.github_private_key_hint})</span>
               )}
             </label>
             <textarea
@@ -280,12 +279,12 @@ function WorkspaceSettingsContent() {
               value={pem}
               onChange={(e) => setPem(e.target.value)}
               placeholder="Leave blank to keep existing"
-              className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2 text-xs font-mono"
+              className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-xs font-mono"
             />
           </div>
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
+            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
           >
             Save GitHub settings
           </button>
@@ -293,42 +292,30 @@ function WorkspaceSettingsContent() {
       )}
 
       {tab === "llm" && (
-        <form onSubmit={saveLlm} className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-5">
+        <form onSubmit={saveLlm} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="flex items-center justify-between gap-4">
             <h2 className="font-semibold text-base">LLM Routing &amp; Encrypted BYOK Keys</h2>
             <button
               type="button"
               onClick={runLlmTest}
-              className="px-3.5 py-1.5 rounded-md border border-[#141413] text-xs font-medium hover:bg-[#141413] hover:text-[#f7f5f0]"
+              className="px-3.5 py-1.5 rounded-md border border-ink text-xs font-medium hover:bg-contrast hover:text-contrast-fg"
             >
               Test Connection
             </button>
           </div>
           {llmTest && (
-            <div className="rounded-lg border border-[#0f766e]/30 bg-[#0f766e]/10 px-4 py-2.5 text-xs text-[#0f766e]">
+            <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-xs text-ok">
               [{llmTest.latency_ms}ms] {llmTest.message}
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label htmlFor="s-llm-mode" className="block text-xs font-medium">Mode</label>
-              <select
-                id="s-llm-mode"
-                value={llmMode}
-                onChange={(e) => setLlmMode(e.target.value as "managed" | "byok")}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm"
-              >
-                <option value="byok">BYOK</option>
-                <option value="managed">Managed Cloud</option>
-              </select>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-llm-model" className="block text-xs font-medium">Default model</label>
               <input
                 id="s-llm-model"
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -338,7 +325,7 @@ function WorkspaceSettingsContent() {
                 value={fallbacks}
                 onChange={(e) => setFallbacks(e.target.value)}
                 placeholder="anthropic/claude-3-5-sonnet"
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
           </div>
@@ -346,7 +333,7 @@ function WorkspaceSettingsContent() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-openai" className="block text-xs font-medium">
-                OpenAI Key {ws?.openai_key_hint && <span className="font-mono text-[#0f766e]">({ws.openai_key_hint})</span>}
+                OpenAI Key {ws?.openai_key_hint && <span className="font-mono text-ok">({ws.openai_key_hint})</span>}
               </label>
               <input
                 id="s-openai"
@@ -354,12 +341,12 @@ function WorkspaceSettingsContent() {
                 value={openaiKey}
                 onChange={(e) => setOpenaiKey(e.target.value)}
                 placeholder="sk-..."
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="s-anthropic" className="block text-xs font-medium">
-                Anthropic Key {ws?.anthropic_key_hint && <span className="font-mono text-[#0f766e]">({ws.anthropic_key_hint})</span>}
+                Anthropic Key {ws?.anthropic_key_hint && <span className="font-mono text-ok">({ws.anthropic_key_hint})</span>}
               </label>
               <input
                 id="s-anthropic"
@@ -367,12 +354,12 @@ function WorkspaceSettingsContent() {
                 value={anthropicKey}
                 onChange={(e) => setAnthropicKey(e.target.value)}
                 placeholder="sk-ant-..."
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="s-openrouter" className="block text-xs font-medium">
-                OpenRouter Key {ws?.openrouter_key_hint && <span className="font-mono text-[#0f766e]">({ws.openrouter_key_hint})</span>}
+                OpenRouter Key {ws?.openrouter_key_hint && <span className="font-mono text-ok">({ws.openrouter_key_hint})</span>}
               </label>
               <input
                 id="s-openrouter"
@@ -380,14 +367,14 @@ function WorkspaceSettingsContent() {
                 value={openrouterKey}
                 onChange={(e) => setOpenrouterKey(e.target.value)}
                 placeholder="sk-or-..."
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
               />
             </div>
           </div>
 
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
+            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
           >
             Save LLM settings
           </button>
@@ -395,7 +382,7 @@ function WorkspaceSettingsContent() {
       )}
 
       {tab === "runtime" && (
-        <form onSubmit={saveRuntime} className="rounded-xl border border-[#ddd8cc] bg-white p-6 space-y-5">
+        <form onSubmit={saveRuntime} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <h2 className="font-semibold text-base">Sandbox Driver &amp; Concurrency</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -404,7 +391,7 @@ function WorkspaceSettingsContent() {
                 id="s-driver"
                 value={driver}
                 onChange={(e) => setDriver(e.target.value as typeof driver)}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2.5 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
               >
                 <option value="docker">docker (Local / Self-Hosted)</option>
                 <option value="ecs">ecs (AWS ECS Fargate)</option>
@@ -421,13 +408,13 @@ function WorkspaceSettingsContent() {
                 max={64}
                 value={concurrency}
                 onChange={(e) => setConcurrency(Number(e.target.value))}
-                className="w-full rounded-md border border-[#c6bfb0] bg-[#f7f5f0] px-3.5 py-2.5 text-sm font-mono"
+                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
               />
             </div>
           </div>
           <button
             type="submit"
-            className="px-5 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315]"
+            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
           >
             Save runtime settings
           </button>
@@ -435,16 +422,16 @@ function WorkspaceSettingsContent() {
       )}
 
       {tab === "danger" && (
-        <div className="rounded-xl border border-[#c23e1b]/40 bg-white p-6 space-y-4">
-          <h2 className="font-semibold text-base text-[#8a260c]">Danger Zone</h2>
-          <p className="text-sm text-[#52514c]">
+        <div className="rounded-xl border border-accent/40 bg-surface p-6 space-y-4">
+          <h2 className="font-semibold text-base text-accent-deep">Danger Zone</h2>
+          <p className="text-sm text-muted">
             Revoke your current browser session immediately or rotate workspace secrets from the
             GitHub &amp; LLM tabs above.
           </p>
           <button
             type="button"
             onClick={() => void logout()}
-            className="px-4 py-2 rounded-md border border-[#c23e1b] text-[#c23e1b] text-sm font-medium hover:bg-[#c23e1b] hover:text-white transition-colors"
+            className="px-4 py-2 rounded-md border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors"
           >
             Sign out of this session
           </button>
@@ -457,7 +444,7 @@ function WorkspaceSettingsContent() {
 
 export default function WorkspaceSettingsPage() {
   return (
-    <Suspense fallback={<div className="text-sm font-mono text-[#52514c]">Loading settings...</div>}>
+    <Suspense fallback={<div className="text-sm font-mono text-muted">Loading settings...</div>}>
       <WorkspaceSettingsContent />
     </Suspense>
   );

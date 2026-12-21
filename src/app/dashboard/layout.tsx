@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AuthGuard, useAuth } from "@/lib/auth";
 import { BrandMark } from "@/components/BrandMark";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { SetupStatusNav } from "@/components/SetupStatusNav";
 import {
   EntitlementsProvider,
@@ -64,14 +65,14 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[#f7f5f0] text-[#141413]">
-      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#ddd8cc] bg-[#efece4] flex flex-col">
-        <div className="px-5 h-16 border-b border-[#ddd8cc] flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center gap-2.5 text-[#141413] min-w-0">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-paper text-ink">
+      <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-line bg-stone flex flex-col">
+        <div className="px-5 h-16 border-b border-line flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center gap-2.5 text-ink min-w-0">
             <BrandMark className="h-7 w-7 shrink-0" />
             <div className="min-w-0">
               <div className="font-semibold text-sm leading-none">RepoHive</div>
-              <div className="font-mono text-[11px] text-[#52514c] mt-0.5 truncate max-w-[110px]">
+              <div className="font-mono text-[11px] text-muted mt-0.5 truncate max-w-[110px]">
                 {session?.tenant?.slug ?? "workspace"}
               </div>
             </div>
@@ -92,8 +93,8 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={`shrink-0 min-h-11 lg:min-h-0 flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
                   active
-                    ? "bg-[#181816] text-[#f7f5f0]"
-                    : "text-[#52514c] hover:text-[#141413] hover:bg-[#e5e0d4]"
+                    ? "bg-contrast text-contrast-fg"
+                    : "text-muted hover:text-ink hover:bg-stone-hover"
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -101,7 +102,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
                   <span>{item.label}</span>
                 </span>
                 {item.href === "/dashboard/setup" && !onboardingDone && (
-                  <span className="h-2 w-2 rounded-full bg-[#c23e1b]" aria-label="Setup incomplete" />
+                  <span className="h-2 w-2 rounded-full bg-accent" aria-label="Setup incomplete" />
                 )}
               </Link>
             );
@@ -112,30 +113,33 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
 
         <SetupStatusNav />
 
-        <div className="p-4 border-t border-[#ddd8cc] flex items-center justify-between gap-3">
+        <div className="p-4 border-t border-line flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-[#141413] truncate">
+            <div className="text-xs font-semibold text-ink truncate">
               {session?.user?.name ?? "Admin"}
             </div>
-            <div className="text-[11px] font-mono text-[#52514c] truncate">
+            <div className="text-[11px] font-mono text-muted truncate">
               {session?.user?.email}
             </div>
           </div>
+          <div className="flex items-center gap-2">
+          <ThemeToggle />
           <button
             type="button"
             onClick={handleLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="p-2 rounded-md border border-[#c6bfb0] text-[#52514c] hover:text-[#141413] hover:border-[#141413] transition-colors"
+            className="p-2 rounded-md border border-line-strong text-muted hover:text-ink hover:border-ink transition-colors"
           >
             <LogOut className="h-4 w-4" />
           </button>
+          </div>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
         <KillSwitchBanner />
-        <main className="flex-1 min-w-0 p-6 lg:p-8 max-w-6xl w-full">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-6 lg:p-8 max-w-6xl w-full">{children}</main>
       </div>
     </div>
   );

@@ -128,12 +128,12 @@ export function PlanBadge({ plan }: { plan: string }) {
   const p = plan.toUpperCase();
   const styles =
     p === "ENTERPRISE"
-      ? "bg-[#181816] text-[#f7f5f0] border-[#181816]"
+      ? "bg-contrast text-contrast-fg border-contrast"
       : p === "TEAM"
-        ? "bg-[#c23e1b]/10 text-[#c23e1b] border-[#c23e1b]/30"
+        ? "bg-accent/10 text-accent border-accent/30"
         : p === "PRO"
-          ? "bg-[#0f766e]/10 text-[#0f766e] border-[#0f766e]/30"
-          : "bg-[#efece4] text-[#52514c] border-[#c6bfb0]";
+          ? "bg-ok/10 text-ok border-ok/30"
+          : "bg-stone text-muted border-line-strong";
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded border font-mono text-[11px] uppercase tracking-wider ${styles}`}
@@ -161,9 +161,9 @@ export function FeatureGate({
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-[#ddd8cc] bg-white p-6 animate-pulse">
-        <div className="h-4 w-48 bg-[#efece4] rounded mb-3" />
-        <div className="h-3 w-72 bg-[#efece4] rounded" />
+      <div className="rounded-xl border border-line bg-surface p-6 animate-pulse">
+        <div className="h-4 w-48 bg-stone rounded mb-3" />
+        <div className="h-3 w-72 bg-stone rounded" />
       </div>
     );
   }
@@ -176,23 +176,23 @@ export function FeatureGate({
   if (feat.beta_eligible && !feat.beta_enabled) {
     return (
       <div
-        className={`rounded-xl border border-[#c6bfb0] bg-white ${compact ? "p-4" : "p-6"} space-y-3`}
+        className={`rounded-xl border border-line-strong bg-surface ${compact ? "p-4" : "p-6"} space-y-3`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-[#0f766e]/10 text-[#0f766e] border border-[#0f766e]/20">
+            <div className="p-2 rounded-lg bg-ok/10 text-ok border border-ok/20">
               <FlaskConical className="h-4 w-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-sm text-[#141413]">
+                <h3 className="font-semibold text-sm text-ink">
                   {title ?? feat.name}
                 </h3>
-                <span className="px-2 py-0.5 rounded-full bg-[#0f766e]/10 text-[#0f766e] font-mono text-[10px] uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-ok/10 text-ok font-mono text-[10px] uppercase">
                   Beta Opt-In
                 </span>
               </div>
-              <p className="text-xs text-[#52514c] mt-1 max-w-xl">
+              <p className="text-xs text-muted mt-1 max-w-xl">
                 {description ?? feat.description}
               </p>
             </div>
@@ -208,7 +208,7 @@ export function FeatureGate({
                 setBusy(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#0f766e] text-white text-xs font-medium hover:bg-[#0d635c] disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-ok text-white text-xs font-medium hover:bg-ok-hover disabled:opacity-50 transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {busy ? "Enabling..." : "Join Beta"}
@@ -221,35 +221,35 @@ export function FeatureGate({
   return (
     <div
       data-testid={`paywall-${feature}`}
-      className={`rounded-xl border border-[#c6bfb0] bg-[#faf8f4] ${compact ? "p-4" : "p-7"} relative overflow-hidden`}
+      className={`rounded-xl border border-line-strong bg-surface ${compact ? "p-4" : "p-7"} relative overflow-hidden`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start gap-3.5">
-          <div className="p-2.5 rounded-lg bg-[#181816] text-[#f7f5f0] shrink-0">
+          <div className="p-2.5 rounded-lg bg-contrast text-contrast-fg shrink-0">
             <Lock className="h-4 w-4" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold text-base text-[#141413]">
+              <h3 className="font-semibold text-base text-ink">
                 {title ?? feat.name}
               </h3>
               <PlanBadge plan={feat.required_plan} />
-              <span className="font-mono text-[11px] text-[#52514c]">
+              <span className="font-mono text-[11px] text-muted">
                 Current: {entitlements?.plan ?? "FREE"}
               </span>
             </div>
-            <p className="text-sm text-[#52514c] mt-1.5 max-w-2xl leading-relaxed">
+            <p className="text-sm text-muted mt-1.5 max-w-2xl leading-relaxed">
               {description ?? feat.description}
             </p>
-            <p className="text-xs font-mono text-[#52514c] mt-2">
-              Feature key: <span className="text-[#141413]">{feat.key}</span> · Enforced server-side via HTTP 402
+            <p className="text-xs font-mono text-muted mt-2">
+              Feature key: <span className="text-ink">{feat.key}</span> · Enforced server-side via HTTP 402
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href={feat.upgrade_url || "/dashboard/billing"}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-[#c23e1b] text-white text-sm font-medium hover:bg-[#a63315] transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover transition-colors"
           >
             Upgrade to {feat.required_plan}
             <ArrowUpRight className="h-4 w-4" />
@@ -269,7 +269,7 @@ export function KillSwitchBanner() {
   return (
     <div
       role="alert"
-      className="bg-[#c23e1b] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm"
+      className="bg-accent text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-sm"
     >
       <div className="flex items-center gap-2.5">
         <AlertOctagon className="h-4 w-4 shrink-0" />
@@ -289,7 +289,7 @@ export function KillSwitchBanner() {
             setBusy(false);
           }
         }}
-        className="px-3 py-1 rounded bg-white text-[#141413] text-xs font-semibold hover:bg-[#f7f5f0] disabled:opacity-50"
+        className="px-3 py-1 rounded bg-surface text-ink text-xs font-semibold hover:bg-paper disabled:opacity-50"
       >
         {busy ? "Resuming..." : "Resume Workspace"}
       </button>
@@ -307,13 +307,13 @@ export function KillSwitchSidebarControl() {
     return (
       <Link
         href="/dashboard/billing"
-        className="mx-3 mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-[#ddd8cc] bg-[#f7f5f0] text-xs text-[#52514c] hover:border-[#141413] transition-colors"
+        className="mx-3 mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-line bg-paper text-xs text-muted hover:border-ink transition-colors"
       >
         <span className="flex items-center gap-2">
-          <ShieldAlert className="h-3.5 w-3.5 text-[#52514c]" />
+          <ShieldAlert className="h-3.5 w-3.5 text-muted" />
           <span>Kill Switch</span>
         </span>
-        <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-[#efece4] border border-[#c6bfb0]">
+        <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-stone border border-line-strong">
           TEAM
         </span>
       </Link>
@@ -337,8 +337,8 @@ export function KillSwitchSidebarControl() {
       }}
       className={`mx-3 mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
         active
-          ? "bg-[#c23e1b] text-white border-[#a63315] hover:bg-[#a63315]"
-          : "bg-[#181816] text-[#f7f5f0] border-[#181816] hover:bg-[#2c2c28]"
+          ? "bg-accent text-white border-accent-hover hover:bg-accent-hover"
+          : "bg-contrast text-contrast-fg border-contrast hover:bg-contrast-hover"
       }`}
     >
       <span className="flex items-center gap-2">
