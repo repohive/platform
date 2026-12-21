@@ -29,7 +29,7 @@ function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
       key: "llm_provider",
       label: "LLM Provider",
       configured: status.llm_configured,
-      detail: status.llm_configured ? status.llm_mode.toUpperCase() : "Not configured",
+      detail: status.llm_configured ? "BYOK" : "Not configured",
       href: "/dashboard/settings?tab=llm",
     },
     {

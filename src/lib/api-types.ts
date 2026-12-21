@@ -1235,8 +1235,6 @@ export interface components {
             byok: boolean;
             /** Concurrency */
             concurrency: number;
-            /** Managed Tokens */
-            managed_tokens: number;
             /** Private Repositories */
             private_repositories: boolean;
             /** Sandbox Minutes */
@@ -1405,7 +1403,7 @@ export interface components {
              * @default byok
              * @enum {string}
              */
-            llm_mode: "managed" | "byok";
+            llm_mode: string;
             /** Openai Api Key */
             openai_api_key?: string | null;
             /** Openrouter Api Key */
@@ -1420,7 +1418,7 @@ export interface components {
              * @default openai
              * @enum {string}
              */
-            provider: "openai" | "anthropic" | "openrouter" | "managed";
+            provider: "openai" | "anthropic" | "openrouter";
         };
         /** LlmTestResponse */
         LlmTestResponse: {

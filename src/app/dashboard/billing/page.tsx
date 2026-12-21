@@ -21,25 +21,25 @@ const PLAN_CARDS: Array<{
     plan: "FREE",
     price: "$0",
     tagline: "For open-source & solo experiments",
-    highlights: ["Up to 2 public repos", "Triage, Fix & Review bots", "BYOK LLM keys", "60 sandbox mins / mo", "7-day log retention"],
+    highlights: ["Up to 2 public repos", "1 concurrent run", "60 sandbox mins / mo", "Triage, Fix & Review bots", "Bring your own LLM key", "7-day log retention"],
   },
   {
     plan: "PRO",
     price: "$29/mo",
     tagline: "For active indie builders & private repos",
-    highlights: ["Up to 10 repos, including private", "Triage, Fix, Review, Rebase & Bump Deps", "BYOK LLM keys + Live SSE", "1-Click PR Rollback & Replay"],
+    highlights: ["Up to 10 repos, private & public", "3 concurrent runs", "600 sandbox mins / mo", "Triage, Fix, Review, Rebase & Bump Deps", "Bring your own LLM key + Live SSE", "1-Click PR Rollback & Replay"],
   },
   {
     plan: "TEAM",
     price: "$99/mo",
     tagline: "For engineering teams needing governance",
-    highlights: ["Unlimited repos", "All 7 bots, including Plan & Build", "Human Approval Gates", "Global Emergency Kill Switch", "90-day Audit Trail + Beta Program"],
+    highlights: ["Unlimited repos, private & public", "10 concurrent runs", "3,000 sandbox mins / mo", "All 7 bots, including Plan & Build", "Team governance: Human Approval Gates, Kill Switch & RBAC", "90-day Audit Trail + Beta Program", "Bring your own LLM key"],
   },
   {
     plan: "ENTERPRISE",
     price: "Custom",
     tagline: "For regulated orgs & custom runners",
-    highlights: ["Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "SAML SSO & SCIM", "Custom concurrency & SLA"],
+    highlights: ["50+ concurrent runs", "20,000+ sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
   },
 ];
 

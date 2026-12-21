@@ -110,7 +110,7 @@ export default function DashboardOverviewPage() {
         <div className="rounded-xl border border-line bg-surface p-5">
           <div className="text-xs text-muted">LLM Routing</div>
           <div className="font-display text-4xl text-ink mt-1 uppercase">
-            {setup?.llm_mode ?? "byok"}
+            BYOK
           </div>
           <div className="font-mono text-xs text-muted mt-1">
             {setup?.llm_configured ? "Keys verified" : "Needs configuration"}

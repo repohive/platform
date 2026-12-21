@@ -118,7 +118,7 @@ export interface WorkspaceSettingsDTO {
   github_private_key_hint?: string | null;
   github_webhook_secret_configured: boolean;
   github_webhook_secret_hint?: string | null;
-  llm_mode: "managed" | "byok";
+  llm_mode: "byok";
   default_model: string;
   fallback_models: string[];
   openai_configured: boolean;
@@ -292,7 +292,7 @@ export async function updateGithubSettings(payload: {
 }
 
 export async function updateLlmSettings(payload: {
-  llm_mode: "managed" | "byok";
+  llm_mode: "byok";
   default_model: string;
   fallback_models: string[];
   openai_api_key?: string | null;
@@ -316,7 +316,7 @@ export async function updateRuntimeSettings(payload: {
 }
 
 export async function testLlmSettings(payload: {
-  provider: "openai" | "anthropic" | "openrouter" | "managed";
+  provider: "openai" | "anthropic" | "openrouter";
   model?: string;
 }): Promise<LlmTestResponse> {
   return requestJson<LlmTestResponse>("/api/v1/settings/llm/test", {
@@ -547,7 +547,6 @@ export interface EntitlementsResponseDTO {
     sandbox_minutes: number;
     log_retention_days: number;
     concurrency: number;
-    managed_tokens: number;
   };
   features: Record<string, ResolvedFeatureDTO>;
   feature_list: ResolvedFeatureDTO[];
