@@ -26,5 +26,8 @@ jobs:
         run: pnpm exec tsc --noEmit
       - name: Production build
         run: pnpm build
+      - name: Verify authenticated design reference on synthetic S0
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
+        run: node --test tests/reference-gate.test.mjs
       - name: Verify Docker image build
         run: docker build -t repohive-platform:ci .

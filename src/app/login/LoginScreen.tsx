@@ -7,20 +7,22 @@ import { Github } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { authLogin, getGithubOAuthStartUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { WORKSPACE_HOME, beginWorkspaceAuthAction, workspaceReturnParam } from "@/lib/return-path";
+import { WORKSPACE_HOME, beginWorkspaceAuthAction, isReferencePagePath, workspaceReturnParam } from "@/lib/return-path";
 
-function LoginForm({ adminHost }: { adminHost: boolean }) {
+function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referenceReauth: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const { acceptSession, forbidden, session, loading: checkingSession } = useAuth();
   const nextPath = adminHost ? "/admin" : workspaceReturnParam(params);
+  const reauthenticate = !adminHost && referenceReauth && isReferencePagePath(nextPath);
+  const existingSession = !!session && !reauthenticate;
   const submitting = useRef(false);
   const denied = adminHost && (forbidden || params.get("error") === "forbidden");
 
   useEffect(() => {
     if (adminHost && session) router.replace("/admin");
-    else if (!checkingSession && session && !submitting.current) router.replace(WORKSPACE_HOME);
-  }, [adminHost, checkingSession, session, router]);
+    else if (!checkingSession && existingSession && !submitting.current) router.replace(WORKSPACE_HOME);
+  }, [adminHost, checkingSession, existingSession, session, router]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -31,7 +33,7 @@ function LoginForm({ adminHost }: { adminHost: boolean }) {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!adminHost && !beginWorkspaceAuthAction(submitting, !checkingSession && !session)) return;
+    if (!adminHost && !beginWorkspaceAuthAction(submitting, !checkingSession && !existingSession)) return;
     setError(null);
     setLoading(true);
     try {
@@ -70,7 +72,7 @@ function LoginForm({ adminHost }: { adminHost: boolean }) {
   }
 
   async function onGithubClick() {
-    if (!beginWorkspaceAuthAction(submitting, !checkingSession && !session)) return;
+    if (!beginWorkspaceAuthAction(submitting, !checkingSession && !existingSession)) return;
     setOpeningGithub(true);
     setOauthNotice(null);
     let leaving = false;
@@ -122,7 +124,7 @@ function LoginForm({ adminHost }: { adminHost: boolean }) {
           type="button"
           onClick={adminHost ? onAdminGithubClick : onGithubClick}
           aria-busy={!adminHost && openingGithub}
-          disabled={!adminHost && (checkingSession || !!session || loading || openingGithub)}
+          disabled={!adminHost && (checkingSession || existingSession || loading || openingGithub)}
           className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md border border-ink text-sm font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
         >
           <Github className="h-4 w-4" />
@@ -188,7 +190,7 @@ function LoginForm({ adminHost }: { adminHost: boolean }) {
 
           <button
             type="submit"
-            disabled={loading || checkingSession || (!adminHost && (!!session || openingGithub))}
+            disabled={loading || checkingSession || (!adminHost && (existingSession || openingGithub))}
             className="w-full px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-60 transition-colors"
           >
             {loading ? "Signing in..." : "Sign in"}
@@ -206,13 +208,16 @@ function LoginForm({ adminHost }: { adminHost: boolean }) {
   );
 }
 
-export default function LoginScreen({ adminHost }: { adminHost: boolean }) {
+export default function LoginScreen({ adminHost, referenceReauth }: {
+  adminHost: boolean;
+  referenceReauth: boolean;
+}) {
   return (
     <div className="min-h-screen flex flex-col bg-paper text-ink">
       <PublicHeader adminHost={adminHost} />
       <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-6 py-16">
         <Suspense fallback={<div className="text-sm font-mono text-muted">Loading...</div>}>
-          <LoginForm adminHost={adminHost} />
+          <LoginForm adminHost={adminHost} referenceReauth={referenceReauth} />
         </Suspense>
       </main>
     </div>

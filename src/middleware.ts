@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminHost, isSuperAdmin } from "./lib/host";
+import { referenceHeaders } from "./lib/reference-headers";
+import { referenceAccess } from "./lib/reference-access";
+import { isReferencePagePath, workspaceLoginPath } from "./lib/return-path";
 
 const coreUrl = (process.env.API_INTERNAL_URL || "http://api:8000").replace(/\/+$/, "");
 
@@ -9,6 +12,14 @@ function redirectTo(request: NextRequest, path: string) {
   const scheme = request.headers.get("x-forwarded-proto") === "https" ? "https:" : request.nextUrl.protocol;
   const origin = `${scheme}//${request.headers.get("host")}`;
   return NextResponse.redirect(new URL(path, origin));
+}
+
+function referenceRedirect(path: string, origin: URL) {
+  // The adapter parses Location as a URL before it can normalize it. Use
+  // only the configured, verified Platform origin, not request headers.
+  const target = new URL(path, origin);
+  if (target.origin !== origin.origin) return new NextResponse(null, { status: 404, headers: referenceHeaders });
+  return NextResponse.redirect(target, { status: 307, headers: referenceHeaders });
 }
 
 async function adminPage(request: NextRequest, path: string) {
@@ -44,13 +55,34 @@ async function adminPage(request: NextRequest, path: string) {
 export async function middleware(request: NextRequest) {
   const adminHost = isAdminHost(request.headers.get("host"));
   const path = request.nextUrl.pathname;
+  const isReference = path === "/reference" || path.startsWith("/reference/");
   let response: NextResponse;
+  const loginReturns = path === "/login" ? request.nextUrl.searchParams.getAll("r") : [];
+  const referenceReturn = loginReturns.length === 1 && isReferencePagePath(loginReturns[0]) ? loginReturns[0] : "";
+  if (!adminHost && referenceReturn) {
+    const access = await referenceAccess(request.headers, "page");
+    if (access.kind === "verified") {
+      return referenceRedirect(referenceReturn, access.origin);
+    }
+  }
+  if (!adminHost && isReferencePagePath(path)) {
+    // Emit an ordinary server redirect before rendering/streaming. The page
+    // also verifies a real session before returning protected content.
+    const access = await referenceAccess(request.headers, "page");
+    if (access.kind === "anonymous") {
+      return referenceRedirect(workspaceLoginPath(path), access.origin);
+    }
+    if (access.kind !== "verified") {
+      return new NextResponse(null, { status: access.kind === "unavailable" ? 503 : 404, headers: referenceHeaders });
+    }
+  }
   if (path.length > 1 && path.endsWith("/")) {
     const url = new URL(request.url);
     url.pathname = path.slice(0, -1);
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
-    return NextResponse.next();
+    if (!isReference) return NextResponse.next();
+    response = NextResponse.next();
   } else if (path.startsWith("/api/")) {
     // An external next.config rewrite drops middleware response headers.
     response = NextResponse.rewrite(new URL(coreUrl + path + request.nextUrl.search));
@@ -62,6 +94,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (adminHost) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (isReference) {
+    for (const [name, value] of Object.entries(referenceHeaders)) response.headers.set(name, value);
+  }
   return response;
 }
 

@@ -1,12 +1,20 @@
 // A return target is a browser-observed workspace path, not an arbitrary URL.
 // Validate the decoded path segments but preserve the original query bytes.
 export const WORKSPACE_HOME = "/dashboard";
+export const REFERENCE_UI_PATH = "/reference/uic";
+export const REFERENCE_STYLE_PATH = "/reference/style";
+
+export function isReferencePagePath(path: string): boolean {
+  return path === REFERENCE_UI_PATH || path === REFERENCE_STYLE_PATH;
+}
 
 export function workspaceReturnPath(target: string | null | undefined): string {
   if (!target || target.length > 8192 || /[\u0000-\u0020\u007f\\#]/.test(target)
       || /%(?![a-f\d]{2})/i.test(target)) return WORKSPACE_HOME;
 
   const path = target.split("?", 1)[0];
+  // Reference pages have no login-return query state. Never return to bundle files.
+  if (isReferencePagePath(path)) return path;
   // Next rewrites this exact public alias to the protected setup wizard.
   if (path === "/setup") return target;
   if (path !== WORKSPACE_HOME && !path.startsWith(WORKSPACE_HOME + "/")) return WORKSPACE_HOME;

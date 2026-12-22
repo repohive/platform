@@ -94,3 +94,35 @@ After an update to the sibling Core contract, regenerate the client types.
 ```bash
 pnpm dlx openapi-typescript@7.13.0 ../core/packages/contracts/openapi.json -o src/lib/api-types.ts
 ```
+
+## S0 authenticated design reference
+
+The Platform routes `/reference/uic` and `/reference/style` are off unless
+`REPOHIVE_REFERENCE_ORIGIN` is explicitly set at runtime to the exact normal
+Platform HTTPS origin. A numeric HTTP loopback origin is accepted for
+isolated tests. Both views verify the normal Core-issued session cookie on
+the server; bearer-only and service/development fallback sessions do not
+unlock them. No session-cookie scope changes are needed. New sign-in
+returns are limited to these two pages, not bundle assets.
+
+The two page navigations are verified before redirect/render and in the server page. The component view launches `/reference/uic/book/index.html`. It requires a
+separately approved, immutable read-only mount **outside this app** with
+`manifest.json` and `site/`, and independently pinned values:
+
+- `REPOHIVE_REFERENCE_STORYBOOK_ROOT`: absolute, canonical mount root.
+- `REPOHIVE_REFERENCE_MANIFEST_SHA256`: SHA-256 of the verified manifest bytes.
+- `REPOHIVE_REFERENCE_SOURCE_COMMIT` and `REPOHIVE_REFERENCE_SOURCE_TREE`:
+  the exact verified `repohive/libs` build source.
+
+Do not put Storybook files in `public/`, Next static output or a CDN. Every
+bundle file request rechecks Core, its exact manifest path, and size/digest.
+This uses the existing Core `/me` verification; the extra calls should be
+measured on S0 before any expansion. Same-origin Storybook script is treated
+as trusted Platform code; use approved build inputs only, never arbitrary
+uploaded stories. Rollback is to remove the reference origin/mount settings,
+not to widen cookies, expose static files, or relax the bundle policy.
+
+The Styles view uses the public MIT CSS pattern snapshot from
+`repohive/docs@c7d99c125269df7cd7a26a3a19e8d5e48fb26ab2` (under
+`src/styles/repohive-design/patterns.css`). It is bundled with the app;
+the Styles route is an authenticated reference, not a runtime CSS CDN.

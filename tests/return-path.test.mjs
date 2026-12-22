@@ -63,3 +63,21 @@ test("password and OAuth share a synchronous action latch", () => {
   currentAction.current = false;
   assert.equal(beginWorkspaceAuthAction(currentAction, true), true);
 });
+
+test("only the two reference documents are valid password and OAuth returns", () => {
+  for (const path of ["/reference/uic", "/reference/style"]) {
+    const login = new URL(workspaceLoginPath(path), "https://platform.example");
+    assert.equal(workspaceReturnParam(login.searchParams), path);
+    assert.equal(workspaceOAuthReturnPath(path + "?discard=anything"), path);
+  }
+  for (const path of [
+    "/reference", "/reference/uic/", "/reference/uic/book/index.html",
+    "/reference/style/unknown", "/reference/%73tyle",
+  ]) {
+    assert.equal(workspaceReturnPath(path), WORKSPACE_HOME);
+    assert.equal(workspaceOAuthReturnPath(path), WORKSPACE_HOME);
+  }
+  assert.equal(workspaceReturnParam(new URLSearchParams([
+    ["r", "/reference/uic"], ["r", "/reference/style"],
+  ])), WORKSPACE_HOME);
+});
