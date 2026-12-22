@@ -74,3 +74,35 @@ jobs:
             curl --retry-all-errors --retry 10 --retry-delay 1 --max-time 5 -fsS -o /dev/null "http://127.0.0.1:$port/login"
           done
           node verify-design.mjs
+
+  contracts:
+    name: Regenerate API types and check native compatibility
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the pinned Core export against committed types
+        run: |
+          pnpm run gen:api
+          git diff --exit-code -- src/lib/api-types.ts
+      - uses: actions/checkout@v4
+        with:
+          repository: repohive/mobile
+          ref: 1503e5b95e57750148d719b4cfea76d3ee92eaa8
+          path: native-release
+          persist-credentials: false
+          sparse-checkout: src/bridge.ts
+          sparse-checkout-cone-mode: false
+      - name: Exercise the native parser without starting Expo
+        env:
+          MOBILE_BRIDGE: native-release/src/bridge.ts
+        run: node --experimental-strip-types --test bridge-contract.test.mjs
