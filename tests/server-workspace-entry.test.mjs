@@ -150,7 +150,9 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
     });
     const origin = "https://127.0.0.1:" + await listen(proxy);
     const settings = { API_INTERNAL_URL: "http://127.0.0.1:" + await listen(core) };
-    const signedIn = { Cookie: cookie, Authorization: "Bearer fixture-not-forwarded" };
+    const navigation = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+    const credentials = { Cookie: cookie, Authorization: "Bearer fixture-not-forwarded" };
+    const signedIn = { ...navigation, ...credentials };
 
     disabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: "" });
     upstreamPort = disabled.port;
@@ -182,10 +184,34 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       assert.equal(result.status, 200, path);
       assert.equal(result.headers.location, undefined, path);
     }
-    for (const extra of [{ purpose: "prefetch" }, { "next-router-prefetch": "1" }, { "sec-fetch-dest": "iframe" }]) {
-      const result = await probe(origin, cert, "/login", { headers: { ...signedIn, ...extra } });
-      assert.equal(result.headers.location, undefined);
-      assert.ok(result.status < 400);
+    for (const [label, headers] of [
+      ["unmarked legacy client", credentials],
+      ["Next prefetch header hidden by the adapter", { ...credentials, "next-router-prefetch": "1" }],
+      ["browser Next prefetch", { ...credentials, "next-router-prefetch": "1", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" }],
+      ["browser fetch", { ...credentials, "sec-fetch-mode": "same-origin", "sec-fetch-dest": "empty" }],
+      ["prefetch purpose", { ...signedIn, purpose: "prefetch" }],
+      ["prerender purpose", { ...signedIn, "sec-purpose": "prefetch;prerender" }],
+      ["iframe navigation", { ...signedIn, "sec-fetch-dest": "iframe" }],
+    ]) {
+      const result = await probe(origin, cert, "/login", { headers });
+      assert.equal(result.status, 200, label);
+      assert.equal(result.headers.location, undefined, label);
+    }
+
+    // Next can normalize an incomplete Flight request to this same page's
+    // _rsc URL. It must not issue our dashboard redirect or call Core.
+    const flight = await probe(origin, cert, "/login", { headers: {
+      ...credentials, rsc: "1", "next-router-prefetch": "1",
+      "sec-fetch-mode": "cors", "sec-fetch-dest": "empty",
+    } });
+    if (flight.headers.location) {
+      const target = new URL(flight.headers.location, origin);
+      assert.equal(flight.status, 307);
+      assert.equal(target.origin, origin);
+      assert.equal(target.pathname, "/login");
+      assert.ok(target.searchParams.has("_rsc"));
+    } else {
+      assert.ok(flight.status < 400, "The framework must be able to serve the Flight request.");
     }
     const wrongHost = await probe(origin, cert, "/login", {
       headers: { ...signedIn, Host: "not-the-configured-platform.fixture" },
@@ -197,7 +223,7 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
     assert.equal(observed.length, 4, "Recovery, background, wrong-host and Admin traffic must not be probed.");
 
     for (const headers of [{}, { Authorization: "Bearer fixture-only" }, { Cookie: cookie + "; " + cookie }]) {
-      const result = await probe(origin, cert, "/login", { headers });
+      const result = await probe(origin, cert, "/login", { headers: { ...navigation, ...headers } });
       assert.equal(result.status, 200);
       assert.equal(result.headers.location, undefined);
     }

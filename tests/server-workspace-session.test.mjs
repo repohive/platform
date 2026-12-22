@@ -51,10 +51,11 @@ test("existing sign-in recovery, reference returns and an explicit redirect opt-
 });
 
 test("known Next fetch, prefetch and non-document requests do not use the shortcut", () => {
-  assert.equal(isWorkspaceDocumentCandidate(new Headers()), true);
-  assert.equal(isWorkspaceDocumentCandidate(new Headers({
-    "sec-fetch-mode": "navigate", "sec-fetch-dest": "document",
-  })), true);
+  const navigation = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+  assert.equal(isWorkspaceDocumentCandidate(new Headers(navigation)), true);
+  for (const incomplete of [{}, { "sec-fetch-mode": "navigate" }, { "sec-fetch-dest": "document" }]) {
+    assert.equal(isWorkspaceDocumentCandidate(new Headers(incomplete)), false, JSON.stringify(incomplete));
+  }
   for (const values of [
     { "sec-fetch-mode": "cors" },
     { "sec-fetch-dest": "empty" },
@@ -65,7 +66,7 @@ test("known Next fetch, prefetch and non-document requests do not use the shortc
     { "x-nextjs-data": "1" },
     { purpose: "prefetch" },
     { "sec-purpose": "prefetch;prerender" },
-  ]) assert.equal(isWorkspaceDocumentCandidate(new Headers(values)), false, JSON.stringify(values));
+  ]) assert.equal(isWorkspaceDocumentCandidate(new Headers({ ...navigation, ...values })), false, JSON.stringify(values));
 });
 
 test("redirect authority requires an explicitly configured normal origin and exact Host", () => {

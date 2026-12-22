@@ -22,11 +22,10 @@ export function isWorkspaceAuthRecovery(path: string, query: Pick<URLSearchParam
 }
 
 export function isWorkspaceDocumentCandidate(headers: Pick<Headers, "get" | "has">): boolean {
-  // Normal browser document navigation advertises navigate/document. Keep
-  // unmarked requests eligible for direct HTTP clients and health checks.
-  const mode = headers.get("sec-fetch-mode");
-  const destination = headers.get("sec-fetch-dest");
-  if ((mode && mode !== "navigate") || (destination && destination !== "document")) return false;
+  // Next's request adapter hides Flight headers before middleware runs.
+  // Require the browser's top-level document signals; without them use the
+  // existing form instead of guessing whether this is a background fetch.
+  if (headers.get("sec-fetch-mode") !== "navigate" || headers.get("sec-fetch-dest") !== "document") return false;
   if (["rsc", "next-router-prefetch", "next-router-segment-prefetch", "x-nextjs-data"]
     .some(header => headers.has(header))) return false;
   return !/\b(?:prefetch|prerender)\b/i.test(
