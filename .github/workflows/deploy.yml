@@ -122,6 +122,7 @@ jobs:
             if [ "$(status "$origin/login")" = 200 ] &&
                [ "$(status "$origin/reference/uic")" = 307 ] &&
                [ "$(status "$origin/reference/style")" = 307 ] &&
+               [ "$(status "$origin/reference/pattern")" = 307 ] &&
                [ "$(status "$origin/reference/uic/book/index.json")" = 401 ] &&
                [ "$(status -X POST "$origin/reference/publish")" = 403 ]; then
               echo "Platform health check passed."
