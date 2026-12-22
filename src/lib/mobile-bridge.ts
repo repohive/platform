@@ -56,6 +56,23 @@ export function triggerHaptic(style: HapticKind = "light"): void {
   postNativeMessage({ type: "HAPTIC", style });
 }
 
+// Keep the wire payload within the limits of already installed native shells.
+// Title-only shares can still use the browser and clipboard fallbacks.
+function acceptsNativeShare({ title, text, url }: { title?: string; text?: string; url?: string }) {
+  if (!text?.trim() && !url) return false;
+  if ((title?.length ?? 0) > 2000 || (text?.length ?? 0) > 2000) return false;
+  if (url !== undefined) {
+    if (!url || url.length > 2048) return false;
+    try {
+      const parsed = new URL(url);
+      if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) return false;
+    } catch {
+      return false;
+    }
+  }
+  return JSON.stringify({ type: "SHARE", title, message: text, url }).length <= 16384;
+}
+
 export async function shareItem(input: {
   title?: string;
   text?: string;
@@ -63,7 +80,7 @@ export async function shareItem(input: {
 }): Promise<ShareOutcome> {
   if (typeof window === "undefined") return "unsupported";
 
-  if (isMobileApp()) {
+  if (isMobileApp() && acceptsNativeShare(input)) {
     triggerHaptic("light");
     const sent = postNativeMessage({
       type: "SHARE",

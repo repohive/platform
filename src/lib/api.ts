@@ -359,7 +359,7 @@ export async function deployRepoBots(
 export async function deactivateRepository(repoId: string): Promise<Repository> {
   return requestJson<Repository>(`/api/v1/repos/${encodeURIComponent(repoId)}/activation`, {
     method: "PATCH",
-    body: JSON.stringify({ enabled: false }),
+    body: JSON.stringify({ enabled: false } satisfies components["schemas"]["RepositoryDeactivation"]),
   });
 }
 
