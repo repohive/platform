@@ -14,6 +14,14 @@ function redirectTo(request: NextRequest, path: string) {
   return NextResponse.redirect(new URL(path, origin));
 }
 
+function referenceRedirect(path: string, origin: URL) {
+  // The adapter parses Location as a URL before it can normalize it. Use
+  // only the configured, verified Platform origin, not request headers.
+  const target = new URL(path, origin);
+  if (target.origin !== origin.origin) return new NextResponse(null, { status: 404, headers: referenceHeaders });
+  return NextResponse.redirect(target, { status: 307, headers: referenceHeaders });
+}
+
 async function adminPage(request: NextRequest, path: string) {
   if (path !== "/login" && path !== "/admin" && !path.startsWith("/admin/")) {
     return redirectTo(request, path === "/signup" ? "/login" : "/admin");
@@ -54,10 +62,7 @@ export async function middleware(request: NextRequest) {
   if (!adminHost && referenceReturn) {
     const access = await referenceAccess(request.headers, "page");
     if (access.kind === "verified") {
-      return new NextResponse(null, {
-        status: 307,
-        headers: { ...referenceHeaders, Location: referenceReturn },
-      });
+      return referenceRedirect(referenceReturn, access.origin);
     }
   }
   if (!adminHost && isReferencePagePath(path)) {
@@ -65,10 +70,7 @@ export async function middleware(request: NextRequest) {
     // also verifies a real session before returning protected content.
     const access = await referenceAccess(request.headers, "page");
     if (access.kind === "anonymous") {
-      return new NextResponse(null, {
-        status: 307,
-        headers: { ...referenceHeaders, Location: workspaceLoginPath(path) },
-      });
+      return referenceRedirect(workspaceLoginPath(path), access.origin);
     }
     if (access.kind !== "verified") {
       return new NextResponse(null, { status: access.kind === "unavailable" ? 503 : 404, headers: referenceHeaders });

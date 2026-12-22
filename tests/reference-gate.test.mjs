@@ -42,6 +42,20 @@ function privateResponse(response) {
   assert.equal(response.headers.get("set-cookie"), null);
 }
 
+function referenceRedirect(response, origin, pathname, query = []) {
+  assert.equal(response.status, 307);
+  privateResponse(response);
+  const location = response.headers.get("location");
+  assert.ok(location, "Expected a server Location header.");
+  const target = new URL(location, origin);
+  assert.equal(target.origin, origin);
+  assert.equal(target.pathname, pathname);
+  assert.equal(target.username, "");
+  assert.equal(target.password, "");
+  assert.equal(target.hash, "");
+  assert.deepEqual([...target.searchParams], query);
+}
+
 async function verifyAsset(origin, path, code, credentials = {}, method = "GET") {
   const response = await followNoRedirect(origin + path, credentials, method);
   assert.equal(response.status, code, path);
@@ -65,6 +79,7 @@ async function runPlatform(env, enable = false) {
   });
   let diagnostics = "";
   const record = (chunk) => { diagnostics = (diagnostics + chunk.toString()).slice(-8000); };
+  const safeDiagnostics = () => diagnostics.replace(/rs_[a-f0-9]{32}_[A-Za-z0-9_-]{43}/gu, "[fixture cookie]");
   child.stdout.on("data", record);
   child.stderr.on("data", record);
   let spawnError;
@@ -82,18 +97,18 @@ async function runPlatform(env, enable = false) {
       const response = await followNoRedirect(origin).catch(() => null);
       if (response) {
         await response.body?.cancel();
-        return { origin, stop };
+        return { origin, stop, diagnostics: safeDiagnostics };
       }
       await delay(200);
     } while (Date.now() < deadline);
-    throw new Error("Standalone S0 fixture did not start. " + (spawnError?.message ?? "") + diagnostics);
+    throw new Error("Standalone S0 fixture did not start. " + (spawnError?.message ?? "") + safeDiagnostics());
   } catch (error) {
     if (!spawnError) await stop();
     throw error;
   }
 }
 
-test("exact protected Platform reference entry and private bundle", { timeout: 60_000 }, async () => {
+test("exact protected Platform reference entry and private bundle", { timeout: 60_000 }, async (t) => {
   const root = await mkdtemp(join(tmpdir(), "repohive-reference-fixture-"));
   let coreMode = "healthy";
   const coreRequests = [];
@@ -152,9 +167,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
 
     for (const entry of ["/reference/uic", "/reference/style"]) {
       const anonymous = await followNoRedirect(origin + entry);
-      assert.equal(anonymous.status, 307);
-      privateResponse(anonymous);
-      assert.equal(anonymous.headers.get("location"), "/login?r=" + encodeURIComponent(entry));
+      referenceRedirect(anonymous, origin, "/login", [["r", entry]]);
       assert.equal(await anonymous.text(), "");
     }
 
@@ -193,8 +206,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     privateResponse(style);
     assert.match(await style.text(), /class="rh-button rh-button-primary"/u);
     const alreadySignedIn = await followNoRedirect(origin + "/login?r=%2Freference%2Fstyle", valid);
-    assert.equal(alreadySignedIn.status, 307);
-    assert.equal(alreadySignedIn.headers.get("location"), "/reference/style");
+    referenceRedirect(alreadySignedIn, origin, "/reference/style");
     await alreadySignedIn.body?.cancel();
 
     for (const alias of ["/storybook/index.html", "/_next/static/storybook/index.html"]) {
@@ -213,6 +225,12 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     await verifyAsset(origin, js, 404, valid);
     await writeFile(join(root, "manifest.json"), manifest + "\n");
     await verifyAsset(origin, mount + "index.html", 503, valid);
+  } catch (error) {
+    for (const [label, fixture] of [["enabled", enabled], ["disabled", disabled]]) {
+      const output = fixture?.diagnostics();
+      if (output) t.diagnostic("Synthetic " + label + " Platform process (bounded):\n" + output);
+    }
+    throw error;
   } finally {
     await enabled?.stop();
     await disabled?.stop();

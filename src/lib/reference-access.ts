@@ -2,8 +2,8 @@ import "server-only";
 
 type RequestHeaders = Pick<Headers, "get">;
 type Access =
-  | { kind: "verified"; origin: URL }
-  | { kind: "anonymous" | "unavailable" | "hidden" | "foreign" };
+  | { kind: "verified" | "anonymous"; origin: URL }
+  | { kind: "unavailable" | "hidden" | "foreign" };
 
 const COOKIE = "repohive_session";
 const SESSION = /^rs_([a-f0-9]{32})_[A-Za-z0-9_-]{43}$/u;
@@ -96,7 +96,7 @@ export async function referenceAccess(headers: RequestHeaders, kind: "page" | "a
   }
 
   const session = cookieSession(headers);
-  if (!session) return { kind: "anonymous" };
+  if (!session) return { kind: "anonymous", origin };
 
   try {
     // Scope this request to the existing Core-verified user cookie. No inbound
@@ -110,14 +110,14 @@ export async function referenceAccess(headers: RequestHeaders, kind: "page" | "a
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      return { kind: [401, 403, 404].includes(response.status) ? "anonymous" : "unavailable" };
+      return [401, 403, 404].includes(response.status) ? { kind: "anonymous", origin } : { kind: "unavailable" };
     }
     const data = plainObject(await readCoreJson(response));
     const user = plainObject(data?.user)?.id;
     const tenant = plainObject(data?.tenant)?.id;
     if (!data || data.access_token !== null || !realId(user) || !realId(tenant) ||
         tenant.toLowerCase().replaceAll("-", "") !== session.tenant) {
-      return { kind: "anonymous" };
+      return { kind: "anonymous", origin };
     }
     return { kind: "verified", origin };
   } catch {
