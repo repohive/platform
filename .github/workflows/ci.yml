@@ -20,6 +20,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Return path checks
+        run: node --experimental-strip-types --test tests/return-path.test.mjs
       - name: Typecheck
         run: pnpm exec tsc --noEmit
       - name: Production build

@@ -2,15 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Github } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import { authSignup, getGithubOAuthStartUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { WORKSPACE_HOME, beginWorkspaceAuthAction } from "@/lib/return-path";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { acceptSession } = useAuth();
+  const { acceptSession, session, loading: checkingSession } = useAuth();
+  const submitting = useRef(false);
+
+  useEffect(() => {
+    if (!checkingSession && session && !submitting.current) router.replace(WORKSPACE_HOME);
+  }, [checkingSession, session, router]);
   const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,14 +37,17 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+  const [openingGithub, setOpeningGithub] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (checkingSession || session || submitting.current) return;
     setError(null);
     if (password.length < 8) {
       setError("Password must be at least 8 characters.");
       return;
     }
+    if (!beginWorkspaceAuthAction(submitting, !checkingSession && !session)) return;
     setLoading(true);
     try {
       const auth = await authSignup({
@@ -47,9 +56,13 @@ export default function SignupPage() {
         password,
         workspace_name: workspaceName.trim() || undefined,
       });
-      if (!(await acceptSession(auth))) return;
-      router.push("/dashboard/setup");
+      if (!(await acceptSession(auth))) {
+        submitting.current = false;
+        return;
+      }
+      router.replace("/dashboard/setup");
     } catch (err) {
+      submitting.current = false;
       setError(err instanceof Error ? err.message : "Could not create workspace");
     } finally {
       setLoading(false);
@@ -57,11 +70,19 @@ export default function SignupPage() {
   }
 
   async function onGithubClick() {
+    if (!beginWorkspaceAuthAction(submitting, !checkingSession && !session)) return;
+    setOpeningGithub(true);
     setOauthNotice(null);
-    const url = getGithubOAuthStartUrl("/dashboard/setup");
+    let leaving = false;
     try {
-      const res = await fetch(url, { redirect: "manual", credentials: "include" });
-      if (res.status === 503) {
+      const url = getGithubOAuthStartUrl("/dashboard/setup");
+      let res: Response | undefined;
+      try {
+        res = await fetch(url, { redirect: "manual", credentials: "include" });
+      } catch {
+        // Preserve direct navigation when the OAuth probe cannot be read.
+      }
+      if (res?.status === 503) {
         const body = await res.json().catch(() => ({}));
         setOauthNotice(
           body.detail ||
@@ -70,8 +91,14 @@ export default function SignupPage() {
         return;
       }
       window.location.href = url;
+      leaving = true;
     } catch {
-      window.location.href = url;
+      setOauthNotice("Could not open GitHub sign-in. Please try again.");
+    } finally {
+      if (!leaving) {
+        submitting.current = false;
+        setOpeningGithub(false);
+      }
     }
   }
 
@@ -96,6 +123,8 @@ export default function SignupPage() {
             <button
               type="button"
               onClick={onGithubClick}
+              aria-busy={openingGithub}
+              disabled={checkingSession || !!session || loading || openingGithub}
               className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md border border-ink text-sm font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
             >
               <Github className="h-4 w-4" />
@@ -191,7 +220,7 @@ export default function SignupPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || checkingSession || !!session || openingGithub}
                 className="w-full px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-60 transition-colors"
               >
                 {loading ? "Creating workspace..." : "Create workspace & start setup"}

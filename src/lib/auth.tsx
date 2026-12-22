@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { isAdminHost, isSuperAdmin } from "./host";
+import { workspaceLoginPath } from "./return-path";
 import { usePathname, useRouter } from "next/navigation";
 import {
   authLogout,
@@ -84,8 +85,16 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!loading && !session) {
-      const next = encodeURIComponent((pathname || "/dashboard") + window.location.search);
-      router.replace(forbidden ? "/login?error=forbidden" : `/login?next=${next}`);
+      const { hostname, pathname: currentPath, search } = window.location;
+      if (forbidden) {
+        router.replace("/login?error=forbidden");
+      } else if (isAdminHost(hostname)) {
+        // The dedicated operator login and its Core checks remain unchanged.
+        const next = encodeURIComponent((pathname || "/dashboard") + search);
+        router.replace(`/login?next=${next}`);
+      } else {
+        router.replace(workspaceLoginPath(currentPath + search));
+      }
     }
   }, [loading, session, forbidden, router, pathname]);
 
