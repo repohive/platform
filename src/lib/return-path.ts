@@ -3,9 +3,10 @@
 export const WORKSPACE_HOME = "/dashboard";
 export const REFERENCE_UI_PATH = "/reference/uic";
 export const REFERENCE_STYLE_PATH = "/reference/style";
+export const REFERENCE_PATTERN_PATH = "/reference/pattern";
 
 export function isReferencePagePath(path: string): boolean {
-  return path === REFERENCE_UI_PATH || path === REFERENCE_STYLE_PATH;
+  return path === REFERENCE_UI_PATH || path === REFERENCE_STYLE_PATH || path === REFERENCE_PATTERN_PATH;
 }
 
 export function workspaceReturnPath(target: string | null | undefined): string {
