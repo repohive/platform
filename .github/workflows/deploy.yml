@@ -35,7 +35,7 @@ jobs:
           docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml config --quiet
           docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml build reference-publisher
           docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml run --rm --no-deps \
-            -v "$PWD/platform/ops/reference:/tests:ro" -w /tests reference-publisher python -B -m unittest -v
+            -v "$PWD/platform/ops/reference:/tests:ro" -e TMPDIR=/releases -w /tests reference-publisher python -B -m unittest -v
   deploy:
     needs: reference
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
