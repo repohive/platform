@@ -1,12 +1,18 @@
 import "server-only";
-import { verifyCoreWorkspaceSession, workspaceOriginForHost } from "./server-workspace-session";
+import { createWorkspaceSessionResolver, workspaceOriginForHost } from "./server-workspace-session";
 
 type RequestHeaders = Pick<Headers, "get">;
 type Access =
   | { kind: "verified" | "anonymous"; origin: URL }
   | { kind: "unavailable" | "hidden" | "foreign" };
 
-export async function referenceAccess(headers: RequestHeaders, kind: "page" | "asset"): Promise<Access> {
+export async function referenceAccess(
+  headers: RequestHeaders,
+  kind: "page" | "asset",
+  resolveSession = createWorkspaceSessionResolver(
+    headers.get("cookie"), process.env.API_INTERNAL_URL || "http://api:8000",
+  ),
+): Promise<Access> {
   const origin = workspaceOriginForHost(process.env.REPOHIVE_REFERENCE_ORIGIN, headers.get("host"));
   if (!origin) return { kind: "hidden" };
 
@@ -17,7 +23,7 @@ export async function referenceAccess(headers: RequestHeaders, kind: "page" | "a
     return { kind: "foreign" };
   }
 
-  const status = await verifyCoreWorkspaceSession(headers.get("cookie"),
-    process.env.API_INTERNAL_URL || "http://api:8000", "reference");
+  const status = await resolveSession("reference");
+  if (status === "revoked") return { kind: "anonymous", origin };
   return status === "unavailable" ? { kind: status } : { kind: status, origin };
 }

@@ -8,7 +8,7 @@ const BOUNDS = {
   reference: { bytes: 1024 * 1024, timeout: 2000 },
 } as const;
 
-type SessionKind = "verified" | "anonymous" | "unavailable";
+type SessionKind = "verified" | "anonymous" | "revoked" | "unavailable";
 
 export function isWorkspaceAuthEntry(method: string, path: string): boolean {
   return (method === "GET" || method === "HEAD") && (path === "/login" || path === "/signup");
@@ -71,11 +71,11 @@ function realId(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value) && value !== ZERO_UUID;
 }
 
-function coreMeUrl(coreOrigin: string): URL {
+function coreSessionUrl(coreOrigin: string): URL {
   const url = new URL(coreOrigin);
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
       url.href !== url.origin + "/") throw new Error("Invalid configured Core origin.");
-  return new URL("/api/v1/auth/me", url);
+  return new URL("/api/v1/auth/session", url);
 }
 
 async function readCoreJson(response: Response, maxBytes: number): Promise<unknown> {
@@ -103,6 +103,18 @@ async function readCoreJson(response: Response, maxBytes: number): Promise<unkno
   }
 }
 
+// Construct once per incoming request. Never retain a credential or decision
+// in a process-wide cache, including during concurrent requests for one user.
+export function createWorkspaceSessionResolver(
+  cookieHeader: string | null,
+  coreOrigin: string,
+  fetchSession: typeof fetch = fetch,
+) {
+  let pending: Promise<SessionKind> | undefined;
+  return (scope: keyof typeof BOUNDS) =>
+    pending ??= verifyCoreWorkspaceSession(cookieHeader, coreOrigin, scope, fetchSession);
+}
+
 export async function verifyCoreWorkspaceSession(
   cookieHeader: string | null,
   coreOrigin: string,
@@ -115,21 +127,34 @@ export async function verifyCoreWorkspaceSession(
   try {
     const bounds = BOUNDS[scope];
     // Send only the one recognized cookie to the configured Core service.
-    const response = await fetchSession(coreMeUrl(coreOrigin), {
+    const url = coreSessionUrl(coreOrigin);
+    const init: RequestInit = {
       method: "GET",
       headers: { Accept: "application/json", Cookie: COOKIE + "=" + session.token },
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(bounds.timeout),
-    });
+    };
+    let response = await fetchSession(url, init);
+    // Older self-hosted Core builds have no projection route. Keep the same
+    // deadline and origin, and never retry a denial, malformed reply or outage.
+    const legacy = response.status === 404;
+    if (legacy) {
+      await response.body?.cancel().catch(() => {});
+      response = await fetchSession(new URL("/api/v1/auth/me", url), init);
+    }
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {});
-      return [401, 403, 404].includes(response.status) ? "anonymous" : "unavailable";
+      if (response.status === 401 || response.status === 403) return "revoked";
+      return response.status === 404 ? "anonymous" : "unavailable";
     }
-    const data = plainObject(await readCoreJson(response, bounds.bytes));
-    const user = plainObject(data?.user)?.id;
-    const tenant = plainObject(data?.tenant)?.id;
-    if (!data || data.access_token !== null || !realId(user) || !realId(tenant) ||
+    const data = plainObject(await readCoreJson(response, legacy ? bounds.bytes : 1024));
+    if (!data || (legacy ? data.access_token !== null : Object.keys(data).length !== 2)) {
+      return "anonymous";
+    }
+    const user = legacy ? plainObject(data.user)?.id : data.user_id;
+    const tenant = legacy ? plainObject(data.tenant)?.id : data.tenant_id;
+    if (!realId(user) || !realId(tenant) ||
         tenant.toLowerCase().replaceAll("-", "") !== session.tenant) return "anonymous";
     return "verified";
   } catch {

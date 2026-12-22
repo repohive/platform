@@ -277,6 +277,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace Session */
+        get: operations["workspace_session_api_v1_auth_session_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/signup": {
         parameters: {
             query?: never;
@@ -2686,6 +2703,19 @@ export interface components {
              */
             tenant_id: string;
         };
+        /** WorkspaceSessionDTO */
+        WorkspaceSessionDTO: {
+            /**
+             * Tenant Id
+             * Format: uuid
+             */
+            tenant_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** WorkspaceSettingsDTO */
         WorkspaceSettingsDTO: {
             /**
@@ -3352,6 +3382,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthResponseDTO"];
                 };
+            };
+        };
+    };
+    workspace_session_api_v1_auth_session_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceSessionDTO"];
+                };
+            };
+            /** @description Missing or invalid workspace session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
