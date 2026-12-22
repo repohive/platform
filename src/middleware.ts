@@ -37,21 +37,18 @@ async function adminPage(request: NextRequest, path: string) {
   const cookie = request.cookies.get("repohive_session");
   if (cookie) {
     const headers = { Cookie: `repohive_session=${encodeURIComponent(cookie.value)}` };
-    const options = { headers, cache: "no-store", redirect: "error" } as const;
+    const options = { headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(2000) } as const;
     try {
       const me = await fetch(`${coreUrl}/api/v1/auth/me`, options);
       if (me.ok && !isSuperAdmin(await me.json())) {
-        const logout = await fetch(`${coreUrl}/api/v1/auth/logout`, { ...options, method: "POST" });
-        if (!logout.ok) throw new Error("Logout unavailable");
-        const response = redirectTo(request, "/login?error=forbidden");
-        // Core owns the cookie Domain, Path and Secure attributes.
-        const expired = logout.headers.get("set-cookie");
-        if (expired) response.headers.set("Set-Cookie", expired);
-        return response;
+        // A valid workspace member can be denied on this host. Never revoke
+        // the shared session or redirect the denial page back to itself.
+        if (path === "/login") return NextResponse.next({ status: 403 });
+        return redirectTo(request, "/login?error=forbidden");
       }
       if (!me.ok && me.status !== 401) throw new Error("Session check unavailable");
     } catch {
-      return new NextResponse("Unable to verify or close the operator session. Please retry.", { status: 503 });
+      return new NextResponse("Unable to verify the operator session. Please retry.", { status: 503 });
     }
   }
 
