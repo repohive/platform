@@ -43,8 +43,14 @@ async function compareSurface(origin, path, width, colorScheme) {
     await page.locator(selector + ":visible").first().waitFor();
     if (path === "/admin") {
       await page.locator("h1.admin-title").waitFor();
-      await page.locator(".admin-button").first().waitFor();
-      assert.equal(await page.locator(".admin-button").first().evaluate(el => getComputedStyle(el).display), "inline-flex");
+      await page.locator("dl.admin-panel").waitFor();
+      const button = page.getByRole("button", { name: "Sign out", exact: true });
+      // Flex items compute inline-flex as flex. Check the rendered control.
+      const layout = await button.evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.display, style.minHeight, style.alignItems, style.borderTopWidth];
+      });
+      assert.deepEqual(layout, ["flex", "36px", "center", "1px"]);
     }
     await page.evaluate(() => document.fonts.ready);
     const mark = page.locator('svg[viewBox="0 0 32 32"]:visible').first();
