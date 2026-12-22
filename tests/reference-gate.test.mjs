@@ -116,7 +116,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
   const core = createServer((request, response) => {
     const received = request.headers.cookie;
     coreRequests.push({ path: request.url, received, bearer: request.headers.authorization });
-    if (request.url !== "/api/v1/auth/me") {
+    if (request.url !== "/api/v1/auth/session") {
       response.writeHead(404).end();
       return;
     }
@@ -129,9 +129,8 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
       return;
     }
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      access_token: null,
-      user: { id: received === cookie("S") ? zero : user },
-      tenant: { id: received === cookie("T") ? user : tenant },
+      user_id: received === cookie("S") ? zero : user,
+      tenant_id: received === cookie("T") ? user : tenant,
     }));
   });
   let enabled;
@@ -196,7 +195,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     assert.match(manager.headers.get("content-security-policy") ?? "", /frame-ancestors 'self'/u);
     assert.ok(manager.headers.get("content-security-policy").includes(
       "'sha256-" + createHash("sha256").update("window.refFixture=1;").digest("base64") + "'"));
-    assert.deepEqual(coreRequests.at(-1), { path: "/api/v1/auth/me", received: cookie(), bearer: undefined });
+    assert.deepEqual(coreRequests.at(-1), { path: "/api/v1/auth/session", received: cookie(), bearer: undefined });
     const expectedScript = testFiles["assets/pilot.js"];
     const servedScript = await verifyAsset(origin, js, 200, valid);
     assert.equal(servedScript.text, expectedScript);

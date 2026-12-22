@@ -12,6 +12,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const tenant = "f28fca9e-3c59-4b19-91d6-a20e164929a8";
+const projection = "/api/v1/auth/session";
+const profile = "/api/v1/auth/me";
 const person = {
   access_token: null,
   tenant: { id: tenant },
@@ -116,7 +118,7 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
   let proxy;
   const core = createServer((r, response) => {
     observed.push({ path: r.url, cookie: r.headers.cookie, bearer: r.headers.authorization });
-    if (r.url !== "/api/v1/auth/me" || r.headers.cookie !== cookie || state === "revoked") {
+    if (![projection, profile].includes(r.url) || r.headers.cookie !== cookie || state === "revoked") {
       response.writeHead(401).end();
     } else if (state === "unavailable") {
       response.writeHead(503).end();
@@ -124,7 +126,10 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       const identity = state === "service"
         ? { ...person, user: { id: "00000000-0000-0000-0000-000000000000" } }
         : state === "wrong-tenant" ? { ...person, tenant: { id: person.user.id } } : person;
-      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(identity));
+      const result = r.url === projection
+        ? { user_id: identity.user.id, tenant_id: identity.tenant.id }
+        : identity;
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
     }
   });
   try {
@@ -165,15 +170,20 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
     enabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: origin });
     upstreamPort = enabled.port;
 
+    const elapsed = [];
     for (const path of ["/login", "/signup"]) {
       for (const method of ["GET", "HEAD"]) {
+        const start = performance.now();
         const result = await probe(origin, cert, path + "?campaign=fixture", { method, headers: signedIn });
+        elapsed.push(Math.round(performance.now() - start));
         assertWorkspaceRedirect(result, origin);
         if (method === "HEAD") assert.equal(result.body, "");
       }
     }
     assert.equal(observed.length, 4);
-    for (const hit of observed) assert.deepEqual(hit, { path: "/api/v1/auth/me", cookie, bearer: undefined });
+    for (const hit of observed) assert.deepEqual(hit, { path: projection, cookie, bearer: undefined });
+    console.log("Synthetic HTTPS entry requests", elapsed.length, "lookups", observed.length,
+      "round-trip times (ms)", elapsed);
 
     for (const path of [
       "/login?r=%2Fdashboard%2Fruns", "/login?r=%2Freference%2Fuic",
@@ -253,9 +263,8 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       assertWorkspaceRedirect(await probe(origin, cert, "/login", { method, headers: signedIn }), origin);
     }
     assert.equal(observed.length, 14);
-    for (const hit of observed.slice(8)) {
-      assert.deepEqual(hit, { path: "/api/v1/auth/me", cookie, bearer: undefined });
-    }
+    assert.deepEqual(observed.slice(8), [profile, profile, projection, profile, profile, projection]
+      .map(path => ({ path, cookie, bearer: undefined })));
     state = "unavailable";
     const offline = await probe(origin, cert, "/admin", { headers: adminHeaders });
     assert.equal(offline.status, 503);
