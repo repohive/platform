@@ -34,3 +34,43 @@ jobs:
         run: node --test tests/server-workspace-entry.test.mjs
       - name: Verify Docker image build
         run: docker build -t repohive-platform:ci .
+
+  design:
+    name: Compare standalone designs in Chromium
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build base and candidate independently
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/base"
+          git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/base"
+          docker build -t design-base "$RUNNER_TEMP/base"
+          docker build -t design-pr .
+      - name: Compare the two images with no production access
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/browser"
+          cp verify-design.mjs "$RUNNER_TEMP/browser"
+          cd "$RUNNER_TEMP/browser"
+          npm install --no-save --ignore-scripts --no-fund --no-audit playwright@1.66.1
+          ./node_modules/.bin/playwright install --with-deps --no-shell chromium
+          trap 'docker rm -f design-base design-pr >/dev/null 2>&1 || true' EXIT
+          docker run --name design-base -d -p 127.0.0.1:4311:3000 design-base
+          docker run --name design-pr -d -p 127.0.0.1:4312:3000 design-pr
+          for port in 4311 4312; do
+            curl --retry-all-errors --retry 10 --retry-delay 1 --max-time 5 -fsS -o /dev/null "http://127.0.0.1:$port/login"
+          done
+          node verify-design.mjs
