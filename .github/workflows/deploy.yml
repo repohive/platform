@@ -4,9 +4,41 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  pull_request:
+    paths: ['ops/reference/**', '.github/workflows/deploy.yml', 'src/app/reference/**', 'src/lib/reference-bundle.ts']
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-platform-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: platform
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: repohive/core
+          ref: 81f5c4b9eb822f524c0c0f63588cc12159e6314b
+          path: core
+          persist-credentials: false
+      - name: Verify Compose, identity and atomic publication
+        run: |
+          export POSTGRES_PASSWORD=isolated-compose-fixture
+          touch core/.env
+          docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml config --quiet
+          docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml build reference-publisher
+          docker compose -f core/docker-compose.prod.yml -f platform/ops/reference/compose.yml run --rm --no-deps \
+            -v "$PWD/platform/ops/reference:/tests:ro" -e TMPDIR=/releases -w /tests reference-publisher python -B -m unittest -v
   deploy:
+    needs: reference
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     name: Deploy platform via OCI Run Command
     runs-on: ubuntu-latest
     steps:
@@ -63,7 +95,7 @@ jobs:
             "content": {
               "source": {
                 "sourceType": "TEXT",
-                "text": "set -euo pipefail\ncd /opt/repohive/platform\ngit fetch origin main\ngit reset --hard origin/main\ncd /opt/repohive/core\nDOCKER=docker; docker info >/dev/null 2>&1 || DOCKER='sudo docker'\nFILES='-f docker-compose.prod.yml'; [ -f docker-compose.override.yml ] && FILES=\"$FILES -f docker-compose.override.yml\"\n$DOCKER compose $FILES up -d --build platform\n"
+                "text": "set -euo pipefail\ncd /opt/repohive/platform\ngit fetch origin main\ngit reset --hard origin/main\ncd /opt/repohive/core\nDOCKER=docker; docker info >/dev/null 2>&1 || DOCKER='sudo docker'\nFILES='-f docker-compose.prod.yml'; [ -f docker-compose.override.yml ] && FILES=\"$FILES -f docker-compose.override.yml\"\n$DOCKER compose $FILES -f ../platform/ops/reference/compose.yml up -d --build --no-deps reference-publisher\n$DOCKER compose $FILES -f ../platform/ops/reference/compose.yml up -d --build --no-deps platform\n"
               },
               "output": { "outputType": "TEXT" }
             }
@@ -72,19 +104,26 @@ jobs:
           sed -i "s|__COMPARTMENT__|$OCI_COMPARTMENT_OCID|g; s|__INSTANCE__|$OCI_INSTANCE_OCID|g" /tmp/oci-command.json
           CMD_ID=$(oci instance-agent command create --from-json file:///tmp/oci-command.json --timeout-in-seconds 900 --query 'data.id' --raw-output)
           echo "Created OCI command: $CMD_ID"
-          for i in $(seq 1 40); do
+          for i in $(seq 1 65); do
             STATE=$(oci instance-agent command-execution get --command-id "$CMD_ID" --instance-id "$OCI_INSTANCE_OCID" --query 'data."lifecycle-state"' --raw-output 2>/dev/null || echo "IN_PROGRESS")
-            echo "[$i/40] State: $STATE"
+            echo "[$i/65] State: $STATE"
             if [ "$STATE" = "SUCCEEDED" ]; then break; fi
             if [ "$STATE" = "FAILED" ] || [ "$STATE" = "TIMED_OUT" ] || [ "$STATE" = "CANCELED" ]; then exit 1; fi
             sleep 10
           done
+          test "$STATE" = SUCCEEDED
 
       - name: Health check https://platform.repohive.stashdev.com/login
         if: steps.check.outputs.configured == 'true'
         run: |
           for i in $(seq 1 12); do
-            if curl -fsSI https://platform.repohive.stashdev.com/login | head -n 1; then
+            origin=https://platform.repohive.stashdev.com
+            status() { curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$@"; }
+            if [ "$(status "$origin/login")" = 200 ] &&
+               [ "$(status "$origin/reference/uic")" = 307 ] &&
+               [ "$(status "$origin/reference/style")" = 307 ] &&
+               [ "$(status "$origin/reference/uic/book/index.json")" = 401 ] &&
+               [ "$(status -X POST "$origin/reference/publish")" = 403 ]; then
               echo "Platform health check passed."
               exit 0
             fi

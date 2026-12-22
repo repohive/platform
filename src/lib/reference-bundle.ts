@@ -87,10 +87,22 @@ function asObject(value: unknown): Record<string, unknown> | null {
 }
 
 async function loadBundle(): Promise<Bundle | null> {
-  const directory = process.env.REPOHIVE_REFERENCE_STORYBOOK_ROOT ?? "";
-  const manifestSha = process.env.REPOHIVE_REFERENCE_MANIFEST_SHA256 ?? "";
-  const commit = process.env.REPOHIVE_REFERENCE_SOURCE_COMMIT ?? "";
-  const tree = process.env.REPOHIVE_REFERENCE_SOURCE_TREE ?? "";
+  let directory = process.env.REPOHIVE_REFERENCE_STORYBOOK_ROOT ?? "";
+  let manifestSha = process.env.REPOHIVE_REFERENCE_MANIFEST_SHA256 ?? "";
+  let commit = process.env.REPOHIVE_REFERENCE_SOURCE_COMMIT ?? "";
+  let tree = process.env.REPOHIVE_REFERENCE_SOURCE_TREE ?? "";
+  const releases = process.env.REPOHIVE_REFERENCE_RELEASES;
+  if (releases) {
+    // Read one atomic receipt per request from the publisher's read-only volume.
+    if (!isAbsolute(releases) || resolve(releases) !== releases) return null;
+    const active = asObject(JSON.parse((await readBounded(join(releases, "current.json"), 4096)).toString("utf8")));
+    if (typeof active?.digest !== "string" || !hex64.test(active.digest) ||
+        typeof active.commit !== "string" || typeof active.tree !== "string") return null;
+    manifestSha = active.digest;
+    commit = active.commit;
+    tree = active.tree;
+    directory = join(releases, manifestSha);
+  }
   if (!isAbsolute(directory) || resolve(directory) !== directory || !hex64.test(manifestSha) ||
       !hex40.test(commit) || !hex40.test(tree)) return null;
   const root = await realpath(directory);
