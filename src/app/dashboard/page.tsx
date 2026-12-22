@@ -1,23 +1,54 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Circle, Wand2 } from "lucide-react";
-import { fetchRepos, fetchRuns, fetchSetupStatus, type SetupStatusDTO } from "@/lib/api";
-import type { AgentRun, Repository } from "@/lib/demo-data";
+import { fetchRuns, type AuthResponseDTO } from "@/lib/api";
+import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
+import { readRepositoryWorkspace, requireWorkspaceViewer, workspaceViewer, type RepositoryWorkspace, type WorkspaceViewer } from "@/lib/repository-capacity";
+import type { AgentRun } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
 
 export default function DashboardOverviewPage() {
   const { session } = useAuth();
-  const [setup, setSetup] = useState<SetupStatusDTO | null>(session?.onboarding ?? null);
-  const [repos, setRepos] = useState<Repository[]>([]);
+  const viewer = workspaceViewer(session);
+  if (!session || !viewer) return <p role="status">Waiting for a workspace session…</p>;
+  return <WorkspaceOverview key={viewer.key} initialViewer={viewer} session={session} />;
+}
+
+function WorkspaceOverview({ initialViewer, session }: { initialViewer: WorkspaceViewer; session: AuthResponseDTO }) {
+  const [viewer] = useState(initialViewer);
+  const [workspace, setWorkspace] = useState<RepositoryWorkspace | null>(null);
+  const setup = workspace?.status ?? null;
   const [runs, setRuns] = useState<AgentRun[]>([]);
+  const [repoLoading, setRepoLoading] = useState(true);
+  const sequence = useRef(0);
 
   useEffect(() => {
-    void fetchSetupStatus().then(setSetup).catch(() => undefined);
-    void fetchRepos().then((r) => setRepos(r.data));
-    void fetchRuns().then((r) => setRuns(r.data));
-  }, []);
+    async function reload() {
+      const generation = ++sequence.current;
+      setWorkspace(null);
+      setRuns([]);
+      setRepoLoading(true);
+      const scoped = await readRepositoryWorkspace(viewer).catch(() => null);
+      if (generation !== sequence.current) return;
+      setWorkspace(scoped);
+      setRepoLoading(false);
+      if (!scoped) return;
+      const recent = await fetchRuns();
+      if (generation !== sequence.current || recent.demo) return;
+      const auth = await requireWorkspaceViewer(viewer).catch(() => null);
+      if (auth && generation === sequence.current) setRuns(recent.data.filter(run => run.tenant_id === viewer.tenantId));
+    }
+    void reload();
+    window.addEventListener("focus", reload);
+    window.addEventListener("storage", reload);
+    return () => {
+      sequence.current += 1;
+      window.removeEventListener("focus", reload);
+      window.removeEventListener("storage", reload);
+    };
+  }, [viewer]);
 
   const steps = setup?.steps.filter((step) => ["github", "llm", "repos"].includes(step.key)) ?? [];
   const doneCount = steps.filter((step) => step.done).length;
@@ -92,13 +123,8 @@ export default function DashboardOverviewPage() {
       {/* KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-xl border border-line bg-surface p-5">
-          <div className="text-xs text-muted">Active Repositories</div>
-          <div className="font-display text-4xl text-ink mt-1">
-            {setup?.repos_activated ?? repos.filter((r) => r.enabled).length}
-          </div>
-          <div className="font-mono text-xs text-muted mt-1">
-            of {setup?.repos_total ?? repos.length} connected
-          </div>
+          <div className="text-xs text-muted mb-2">Repository Allowance</div>
+          <RepositoryCapacityState capacity={workspace?.capacity ?? null} loading={repoLoading} />
         </div>
         <div className="rounded-xl border border-line bg-surface p-5">
           <div className="text-xs text-muted">Recent Agent Runs</div>
