@@ -235,6 +235,32 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       assert.match(result.headers["cache-control"] ?? "", /\bno-store\b/u);
     }
     assert.equal(observed.length, 8);
+
+    state = "verified";
+    const adminHeaders = { ...signedIn, Host: "admin.fixture" };
+    for (const method of ["GET", "HEAD"]) {
+      const denied = await probe(origin, cert, "/admin", { method, headers: adminHeaders });
+      assert.equal(denied.status, 307);
+      assert.equal(new URL(denied.headers.location, "https://admin.fixture").href,
+        "https://admin.fixture/login?error=forbidden");
+      assert.equal(denied.headers["set-cookie"], undefined);
+      assert.match(denied.headers["cache-control"] ?? "", /no-store/u);
+      const login = await probe(origin, cert, "/login?error=forbidden", { method, headers: adminHeaders });
+      assert.equal(login.status, 403);
+      assert.equal(login.headers.location, undefined);
+      assert.equal(login.headers["set-cookie"], undefined);
+      // A later visit to the workspace with the same cookie must still work.
+      assertWorkspaceRedirect(await probe(origin, cert, "/login", { method, headers: signedIn }), origin);
+    }
+    assert.equal(observed.length, 14);
+    for (const hit of observed.slice(8)) {
+      assert.deepEqual(hit, { path: "/api/v1/auth/me", cookie, bearer: undefined });
+    }
+    state = "unavailable";
+    const offline = await probe(origin, cert, "/admin", { headers: adminHeaders });
+    assert.equal(offline.status, 503);
+    assert.equal(offline.headers["set-cookie"], undefined);
+    assert.equal(observed.length, 15);
   } catch (error) {
     for (const fixture of [enabled, disabled]) {
       const log = fixture?.diagnostics();

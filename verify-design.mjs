@@ -101,7 +101,40 @@ async function compareSurface(origin, path, width, colorScheme) {
   }
 }
 
+// Loopback-only operator host. The browser receives a valid non-admin
+// identity from a fake Core and must never try to revoke that session.
+async function verifyLocalDenial() {
+  const origin = "http://admin.localhost:4312";
+  const ctx = await browser.newContext({ serviceWorkers: "block" });
+  const calls = [];
+  try {
+    await ctx.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (!url.pathname.startsWith("/api/")) return route.continue();
+      calls.push([route.request().method(), url.pathname]);
+      if (url.pathname === "/api/v1/auth/me") {
+        return route.fulfill({ json: { user: { email: "member@example.test" }, is_admin: false } });
+      }
+      return route.fulfill({ status: 403, json: { detail: "Denied" } });
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(origin + "/admin");
+    await page.waitForURL(origin + "/login?error=forbidden");
+    await page.getByRole("alert").filter({ hasText: "403" }).waitFor();
+    await page.reload();
+    await page.getByRole("alert").filter({ hasText: "403" }).waitFor();
+    assert.ok(calls.length > 0);
+    for (const call of calls) assert.deepEqual(call, ["GET", "/api/v1/auth/me"]);
+    console.log("Admin denied locally without any logout requests.");
+  } finally {
+    await ctx.close();
+  }
+}
+
 try {
+  await verifyLocalDenial();
   for (const path of routes) {
     for (const width of widths) {
       for (const scheme of ["light", "dark"]) {

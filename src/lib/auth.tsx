@@ -32,7 +32,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (isAdminHost(window.location.hostname) && !isSuperAdmin(next)) {
       setSession(null);
       setForbidden(true);
-      await authLogout();
+      // Clear only the legacy credential local to this Admin origin.
+      // Explicit sign-out below is the only action that revokes a session.
+      setStoredToken(null);
       return null;
     }
     setForbidden(false);

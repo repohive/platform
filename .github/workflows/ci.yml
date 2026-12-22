@@ -29,8 +29,7 @@ jobs:
       - name: Verify authenticated design reference on synthetic S0
         if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
         run: node --test tests/reference-gate.test.mjs
-      - name: Verify workspace auth entry over hosted synthetic S0 HTTPS
-        if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
+      - name: Verify workspace entry and local Admin denial over synthetic HTTPS
         run: node --test tests/server-workspace-entry.test.mjs
       - name: Verify Docker image build
         run: docker build -t repohive-platform:ci .
