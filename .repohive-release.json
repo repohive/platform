@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "releaseId": "rh-initial-0.1.0",
+  "versions": {
+    "@repohive/styles": "0.1.0",
+    "@repohive/tokens": "0.1.0",
+    "@repohive/ui-components": "0.1.0"
+  },
+  "files": {},
+  "registry": "https://registry.npmjs.org",
+  "sourceCommit": "8bdbf3b401ee5265cdebef94ea96fb89ee140d18"
+}

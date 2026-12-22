@@ -8,6 +8,15 @@ importers:
 
   .:
     dependencies:
+      '@repohive/styles':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@repohive/tokens':
+        specifier: 0.1.0
+        version: 0.1.0
+      '@repohive/ui-components':
+        specifier: 0.1.0
+        version: 0.1.0(react@19.3.1)
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -351,6 +360,17 @@ packages:
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
+
+  '@repohive/styles@0.1.0':
+    resolution: {integrity: sha512-ayfGKcmZD2kj3WGAreBxxrQpmOv/hJ8SVH4lll6AfvbCtnrRzsOr0iKiLBLl25gAYUXRzNCfjGHwFxfjyEZWww==}
+
+  '@repohive/tokens@0.1.0':
+    resolution: {integrity: sha512-JMDQjRsElck5/bN08rJFL2n1e7ZrakASDYcGmKOoL3KgVwoV38PLtqpYCFa0o50dBIYzC8X4KkyqUng52PWuBg==}
+
+  '@repohive/ui-components@0.1.0':
+    resolution: {integrity: sha512-dPizAuEubK5eYzlouakAUVGfJikGtwsmwANMFmARfS5DJ88LgE9Z8hZCviRxG4WsIfT4Ls3SHRBAD4PGOpz21A==}
+    peerDependencies:
+      react: ^19.0.0
 
   '@swc/helpers@0.5.24':
     resolution: {integrity: sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg==}
@@ -889,6 +909,18 @@ snapshots:
 
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
+
+  '@repohive/styles@0.1.0':
+    dependencies:
+      '@repohive/tokens': 0.1.0
+
+  '@repohive/tokens@0.1.0': {}
+
+  '@repohive/ui-components@0.1.0(react@19.3.1)':
+    dependencies:
+      '@repohive/styles': 0.1.0
+      '@repohive/tokens': 0.1.0
+      react: 19.3.1
 
   '@swc/helpers@0.5.24': {}
 
