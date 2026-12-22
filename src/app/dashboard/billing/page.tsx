@@ -33,13 +33,13 @@ const PLAN_CARDS: Array<{
     plan: "TEAM",
     price: "$99/mo",
     tagline: "For engineering teams needing governance",
-    highlights: ["Unlimited repos, private & public", "10 concurrent runs", "3,000 sandbox mins / mo", "All 7 bots, including Plan & Build", "Team governance: Human Approval Gates, Kill Switch & RBAC", "90-day Audit Trail + Beta Program", "Bring your own LLM key"],
+    highlights: ["Up to 9,999 active repos, private & public", "10 concurrent runs", "3,000 sandbox mins / mo", "All 7 bots, including Plan & Build", "Team governance: Human Approval Gates, Kill Switch & RBAC", "90-day Audit Trail + Beta Program", "Bring your own LLM key"],
   },
   {
     plan: "ENTERPRISE",
     price: "Custom",
     tagline: "For regulated orgs & custom runners",
-    highlights: ["50+ concurrent runs", "20,000+ sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
+    highlights: ["Up to 99,999 active repos, private & public", "50+ concurrent runs", "20,000+ sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
   },
 ];
 

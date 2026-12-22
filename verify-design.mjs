@@ -134,6 +134,14 @@ async function verifyLocalDenial() {
 }
 
 try {
+  // Simulate provider returns on the candidate only. No payment service calls.
+  for (const suffix of ["", "?checkout=success", "?checkout=cancel"]) {
+    const response = await fetch(origins[1] + "/billing" + suffix, { redirect: "manual" });
+    assert.equal(response.status, 307);
+    const location = new URL(response.headers.get("location"), origins[1]);
+    assert.equal(location.href, origins[1] + "/dashboard/billing" + suffix);
+    await response.body?.cancel();
+  }
   await verifyLocalDenial();
   for (const path of routes) {
     for (const width of widths) {
