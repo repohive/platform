@@ -1,0 +1,152 @@
+name: S0 paired quota browser (synthetic only)
+
+on:
+  pull_request:
+    branches: [s0]
+    types: [labeled]
+    paths:
+      - .github/workflows/s0-quota-browser.yml
+      - qa/s0_quota_browser.py
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'enhancement' &&
+      join(github.event.pull_request.labels.*.name, ',') == 'enhancement' &&
+      github.event.sender.id == 90269544 &&
+      github.event.repository.id == 1501957806 &&
+      github.event.pull_request.head.repo.id == 1501957806 &&
+      github.event.pull_request.base.repo.id == 1501957806 &&
+      github.event.pull_request.draft == true &&
+      github.event.pull_request.head.ref == 'qa/s0-quota-browser-diag-40abeac0' &&
+      github.event.pull_request.base.sha == '40abeac0a0a85c161231a24c0471e7e65411dc14' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      CANDIDATE: ${{ github.event.pull_request.head.sha }}
+      CORE: 2f46e101584522a70464bd851a115b5dc245a1fe
+      CORE_TREE: 7e40e80cfef5377d1a33304a1527ba3872866d16
+      PLATFORM: 40abeac0a0a85c161231a24c0471e7e65411dc14
+      PLATFORM_TREE: 9bc6e2b203608faffee3577e316d9cc0ad2b1d8b
+      PY_SHA256: 7569495ace53883b36fb5507d72436169112a15579d692f00f17a9f44e1bf327
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: repohive/core
+          path: core
+          ref: 2f46e101584522a70464bd851a115b5dc245a1fe
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: repohive/platform
+          path: platform
+          ref: 40abeac0a0a85c161231a24c0471e7e65411dc14
+          persist-credentials: false
+      - name: Pin source and stock runner browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C core rev-parse HEAD)" = "$CORE"
+          test "$(git -C core rev-parse 'HEAD^{tree}')" = "$CORE_TREE"
+          test "$(git -C platform rev-parse HEAD)" = "$PLATFORM"
+          test "$(git -C platform rev-parse 'HEAD^{tree}')" = "$PLATFORM_TREE"
+          test "$(git -C candidate rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git -C candidate show -s --format=%P HEAD)" = "$PLATFORM"
+          expected="$(printf 'A\t%s\nA\t%s\n' .github/workflows/s0-quota-browser.yml qa/s0_quota_browser.py)"
+          test "$(git -C candidate diff-tree --no-commit-id --no-renames -r --name-status "$PLATFORM" HEAD)" = "$expected"
+          python_mode="$(git -C candidate ls-tree HEAD -- qa/s0_quota_browser.py | cut -d ' ' -f1)"
+          test "$python_mode" = 100644
+          printf '%s  %s\n' "$PY_SHA256" candidate/qa/s0_quota_browser.py | sha256sum --status --check
+          chrome="$(google-chrome --product-version)"
+          driver="$(chromedriver --version | cut -d ' ' -f2)"
+          [[ "$chrome" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ && "$chrome" = "$driver" ]]
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Acquire pinned dependencies for real Core
+        working-directory: core
+        run: uv sync --locked --all-packages --dev
+      - name: Build exact standalone Platform (including existing public fonts)
+        working-directory: platform
+        env:
+          API_INTERNAL_URL: http://127.0.0.1:18080
+          NEXT_PUBLIC_API_URL: ""
+          NEXT_TELEMETRY_DISABLED: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm build
+          test -f .next/standalone/server.js
+          mkdir -p .next/standalone/.next
+          cp -R .next/static .next/standalone/.next/
+          if test -d public; then cp -R public .next/standalone/; fi
+      - name: Exercise the real pair without outbound routes or artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$(mktemp -d "$RUNNER_TEMP/repohive-s0-quota.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          printf '%s  %s\n' "$PY_SHA256" candidate/qa/s0_quota_browser.py | sha256sum --status --check
+          sudo -n /usr/bin/timeout --kill-after=8s 190s \
+            /usr/bin/unshare --net --mount --pid --mount-proc --fork --kill-child=KILL /bin/bash -euc '
+              /usr/bin/mount --make-rprivate /
+              for tree in "$1" "$2" "$3"; do
+                /usr/bin/mount --bind "$tree" "$tree"
+                /usr/bin/mount -o remount,bind,ro,nodev,nosuid "$tree"
+              done
+              /usr/sbin/ip link set lo up
+              test -z "$(/usr/sbin/ip -o route show table main)"
+              cd "$7"
+              exec /usr/bin/setpriv --reuid "$4" --regid "$5" --clear-groups \
+                /usr/bin/env -i "PATH=$6" "HOME=$7" "TMPDIR=$7" LANG=C.UTF-8 \
+                "$2/.venv/bin/python" -I -B "$1/qa/s0_quota_browser.py" "$2" "$3/.next/standalone/server.js"
+            ' _ "$PWD/candidate" "$PWD/core" "$PWD/platform" "$(id -u)" "$(id -g)" "$PATH" "$scratch" \
+            2>&1 | /usr/bin/awk '
+              BEGIN {
+                stages[1]="BOUNDARY"; stages[2]="EMPTY_DISCOVERY"; stages[3]="EXPLICIT_TWO_ACTIVE";
+                stages[4]="PAUSED_LIMIT"; stages[5]="VIEWER_READ_ONLY"; stages[6]="LEGACY_THIRTEEN";
+                n = split("FIRST_NAVIGATE FIRST_INVENTORY FIRST_PLACEHOLDER FIRST_SELECT FIRST_PREVIEW_CLICK FIRST_PREVIEW_RENDER RELOAD_NAVIGATE RELOAD_INVENTORY RELOAD_PLACEHOLDER RELOAD_SELECT RELOAD_PREVIEW_CLICK RELOAD_PREVIEW_RENDER SECOND_NAVIGATE SECOND_INVENTORY SECOND_PLACEHOLDER SECOND_SELECT SECOND_PREVIEW_CLICK SECOND_PREVIEW_RENDER FIRST_PREVIEW_FACTS FIRST_PREVIEW_NO_REMOTE APPLY_FIRST_CLICK APPLY_FIRST_OUTCOME APPLY_FIRST_FACTS APPLY_SECOND_CLICK APPLY_SECOND_OUTCOME APPLY_SECOND_FACTS TWO_ACTIVE_LEDGER", detail, " ")
+                for (i=1; i<=n; i++) allowed_detail["REPOHIVE_QUOTA_DIAG_" detail[i]] = 1
+                n = split("ASSERTION OBSERVATION_DEADLINE TRANSPORT_TIMEOUT TRANSPORT_HTTP WD_STALE WD_NOT_INTERACTABLE WD_INTERCEPTED WD_NOT_FOUND WD_SCRIPT_TIMEOUT WD_PAGE_TIMEOUT WD_INVALID_ARGUMENT WD_OTHER WD_INVALID_REPLY OTHER", kind, " ")
+                for (i=1; i<=n; i++) allowed_kind[kind[i]] = 1
+              }
+              {
+                sub(/\r$/, "", $0)
+                if ($1 in allowed_detail && $2 in allowed_kind && $0 == $1 " " $2) {
+                  if (passed != 2 || diagnostic || held) invalid=1
+                  if (!invalid) { diagnostic=1; print $1, $2; fflush() }
+                  next
+                }
+                for (i=1; i<=6; i++) {
+                  if ($0 == "REPOHIVE_QUOTA_HELD_" stages[i]) { held=1; print $0; fflush() }
+                  if ($0 == "REPOHIVE_QUOTA_PASS_" stages[i]) {
+                    if (i != passed + 1 || held) invalid=1
+                    if (!invalid) { passed=i; print $0; fflush() }
+                  }
+                }
+              }
+              END {
+                if (passed != 6 || held || invalid || diagnostic) {
+                  print "REPOHIVE_QUOTA_INCOMPLETE"; exit 1
+                }
+              }
+            '
