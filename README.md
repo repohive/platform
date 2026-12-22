@@ -33,6 +33,8 @@ Both hosts serve the same Next.js build. Configure DNS and TLS for both and pres
 | `platform.repohive.stashdev.com` | `/` opens `/dashboard`. Workspace members sign in at `/login` or register at `/signup`. |
 | `admin.repohive.stashdev.com` | `/` and workspace pages redirect to `/admin`. The operator login at `/login` accepts email or GitHub and has no registration link. `/signup` redirects to `/login`. |
 
+The workspace sign-in flow keeps a signed-out visit's canonical dashboard path (including the exact `/setup` alias) and query in `/login?r=…`. A successful password sign-in or GitHub callback returns to that workspace path when valid. Existing mobile links may supply a single validated `next` value when `r` is absent. Missing, ambiguous or unsupported return targets fall back to `/dashboard`. GitHub uses Core's existing signed callback and may fall back on query values its URL guard declines (for example percent-encoded backslashes). Already signed-in users who open the workspace login or registration page go to `/dashboard`; new accounts still start in Setup. The separate public website owns its homepage opt-out; the platform root remains a dashboard alias. This change does not alter how Core chooses between a browser's legacy stored bearer and session cookie.
+
 The `admin.` host serves the operator console, sign-in page, framework assets, and API proxy. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator session on this host triggers Core logout and displays **403 — Not an authorized super-admin**. When the hosts share a session, this also revokes that session on the workspace host.
 
 ## Setup and Settings

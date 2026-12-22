@@ -1,4 +1,5 @@
 import { isAdminHost } from "./host";
+import { workspaceOAuthReturnPath } from "./return-path";
 import type { components } from "./api-types";
 import {
   DEMO_PLANS,
@@ -266,9 +267,9 @@ export async function authMe(): Promise<AuthResponseDTO> {
 }
 
 export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
-  const params = new URLSearchParams({ next_path: nextPath });
-  if (onAdminHost()) {
-    params.set("next_path", "/admin");
+  const adminHost = onAdminHost();
+  const params = new URLSearchParams({ next_path: adminHost ? "/admin" : workspaceOAuthReturnPath(nextPath) });
+  if (adminHost) {
     params.set("return_to", new URL("/admin", window.location.origin).href);
   }
   return `${API_BASE}/api/v1/auth/github/start?${params}`;
