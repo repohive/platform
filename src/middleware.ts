@@ -1,5 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAdminHost, isSuperAdmin } from "./lib/host";
+import { WORKSPACE_HOME } from "./lib/return-path";
+import {
+  hasVerifiedWorkspaceSession,
+  isWorkspaceAuthEntry,
+  isWorkspaceDocumentCandidate,
+  isWorkspaceLoginRecovery,
+} from "./lib/server-workspace-session";
 
 const coreUrl = (process.env.API_INTERNAL_URL || "http://api:8000").replace(/\/+$/, "");
 
@@ -50,7 +57,15 @@ export async function middleware(request: NextRequest) {
     url.pathname = path.slice(0, -1);
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
-    return NextResponse.next();
+    if (!isWorkspaceAuthEntry(request.method, path)) return NextResponse.next();
+    const recovery = isWorkspaceLoginRecovery(path, request.nextUrl.searchParams);
+    const recognized = !recovery && isWorkspaceDocumentCandidate(request.headers)
+      && await hasVerifiedWorkspaceSession(request.headers.get("cookie"), coreUrl);
+    // The fixed target uses the same origin as Next's incoming request URL.
+    // Next's adapter emits a same-origin document redirect as a relative Location.
+    const target = new URL(WORKSPACE_HOME, request.nextUrl.href);
+    response = recognized ? NextResponse.redirect(target) : NextResponse.next();
+    response.headers.set("Cache-Control", "private, no-store");
   } else if (path.startsWith("/api/")) {
     // An external next.config rewrite drops middleware response headers.
     response = NextResponse.rewrite(new URL(coreUrl + path + request.nextUrl.search));
