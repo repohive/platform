@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 // Update both pins when reviewing an exported Core schema. Local generation
 // with an explicit path can preview the next schema before committing its pins.
-const revision = "b713881d1fa87a88fa14dd2023fbb46a1831d50d";
-const digest = "8f81e8836c3a2770e9e96aaf67fcc7f6e3ed683d32b2fd69ced67b9503d63a3a";
+const revision = "eec4bdde6c8acf84ddcbd6e16142e553758653e8";
+const digest = "8e4dbfea758866555ab99d5ab668a61a7077fb14cb967d5dff5a8159da127bba";
 async function download() {
   const response = await fetch("https://raw.githubusercontent.com/repohive/core/" +
     revision + "/packages/contracts/openapi.json", { signal: AbortSignal.timeout(20000) });
@@ -22,6 +22,13 @@ const input = process.argv[2];
 const bytes = input ? readFileSync(input) : await download();
 const schema = JSON.parse(bytes);
 assert.equal(schema.openapi, "3.1.0");
+const session = schema.paths["/api/v1/auth/session"].get;
+assert.deepEqual(session.security, [{ WorkspaceCookie: [] }]);
+assert.equal(session.responses[200].content["application/json"].schema.$ref, "#/components/schemas/WorkspaceSessionDTO");
+const identity = schema.components.schemas.WorkspaceSessionDTO;
+assert.deepEqual(Object.keys(identity.properties).sort(), ["tenant_id", "user_id"]);
+assert.deepEqual([...identity.required].sort(), ["tenant_id", "user_id"]);
+assert.ok(Object.values(identity.properties).every(field => field.format === "uuid"));
 const patch = schema.paths["/api/v1/repos/{repo_id}/activation"].patch;
 assert.equal(patch.requestBody.content["application/json"].schema.$ref, "#/components/schemas/RepositoryDeactivation");
 assert.equal(patch.responses[200].content["application/json"].schema.$ref, "#/components/schemas/RepositoryDTO");
