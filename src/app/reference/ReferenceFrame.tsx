@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { REFERENCE_STYLE_PATH, REFERENCE_UI_PATH } from "@/lib/return-path";
+import { REFERENCE_PATTERN_PATH, REFERENCE_STYLE_PATH, REFERENCE_UI_PATH } from "@/lib/return-path";
 
 const tabs = [
   { href: REFERENCE_UI_PATH, label: "Components" },
   { href: REFERENCE_STYLE_PATH, label: "Styles" },
+  { href: REFERENCE_PATTERN_PATH, label: "Patterns" },
 ] as const;
 
 export function ReferenceFrame({ active, title, children }: {
