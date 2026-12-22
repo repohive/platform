@@ -74,7 +74,8 @@ async function runPlatform(env, enable = false) {
   const child = spawn(process.execPath, ["server.js"], {
     cwd,
     env: { ...process.env, ...env, HOSTNAME: "127.0.0.1", PORT: String(port),
-      REPOHIVE_REFERENCE_ORIGIN: enable ? origin : "", NEXT_TELEMETRY_DISABLED: "1" },
+      REPOHIVE_REFERENCE_ORIGIN: enable ? origin : "", REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: "",
+      NEXT_TELEMETRY_DISABLED: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let diagnostics = "";

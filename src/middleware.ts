@@ -2,7 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAdminHost, isSuperAdmin } from "./lib/host";
 import { referenceHeaders } from "./lib/reference-headers";
 import { referenceAccess } from "./lib/reference-access";
-import { isReferencePagePath, workspaceLoginPath } from "./lib/return-path";
+import { isReferencePagePath, WORKSPACE_HOME, workspaceLoginPath } from "./lib/return-path";
+import {
+  isWorkspaceAuthEntry,
+  isWorkspaceAuthRecovery,
+  isWorkspaceDocumentCandidate,
+  verifyCoreWorkspaceSession,
+  workspaceOriginForHost,
+} from "./lib/server-workspace-session";
 
 const coreUrl = (process.env.API_INTERNAL_URL || "http://api:8000").replace(/\/+$/, "");
 
@@ -81,8 +88,20 @@ export async function middleware(request: NextRequest) {
     url.pathname = path.slice(0, -1);
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
-    if (!isReference) return NextResponse.next();
-    response = NextResponse.next();
+    if (isWorkspaceAuthEntry(request.method, path)) {
+      const origin = workspaceOriginForHost(process.env.REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN, request.headers.get("host"));
+      if (!origin) return NextResponse.next();
+      const requestOrigin = request.headers.get("origin");
+      const verified = (!requestOrigin || requestOrigin === origin.origin) &&
+        !isWorkspaceAuthRecovery(path, request.nextUrl.searchParams) &&
+        isWorkspaceDocumentCandidate(request.headers) &&
+        await verifyCoreWorkspaceSession(request.headers.get("cookie"), coreUrl, "entry") === "verified";
+      response = verified ? NextResponse.redirect(new URL(WORKSPACE_HOME, origin)) : NextResponse.next();
+      response.headers.set("Cache-Control", "private, no-store");
+    } else {
+      if (!isReference) return NextResponse.next();
+      response = NextResponse.next();
+    }
   } else if (path.startsWith("/api/")) {
     // An external next.config rewrite drops middleware response headers.
     response = NextResponse.rewrite(new URL(coreUrl + path + request.nextUrl.search));
