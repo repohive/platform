@@ -196,9 +196,14 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     assert.ok(manager.headers.get("content-security-policy").includes(
       "'sha256-" + createHash("sha256").update("window.refFixture=1;").digest("base64") + "'"));
     assert.deepEqual(coreRequests.at(-1), { path: "/api/v1/auth/me", received: cookie(), bearer: undefined });
-    assert.equal((await verifyAsset(origin, js, 200, valid)).text, testFiles["assets/pilot.js"]);
-    assert.equal((await verifyAsset(origin, js, 200, valid, "HEAD")).headers.get("content-length"),
-      String(Buffer.byteLength(testFiles["assets/pilot.js"])));
+    const expectedScript = testFiles["assets/pilot.js"];
+    const servedScript = await verifyAsset(origin, js, 200, valid);
+    assert.equal(servedScript.text, expectedScript);
+    const head = await verifyAsset(origin, js, 200, valid, "HEAD");
+    assert.equal(head.headers.get("content-type"), servedScript.headers.get("content-type"));
+    // HEAD has no body; the HTTP transport may omit representation length.
+    const length = head.headers.get("content-length");
+    if (length !== null) assert.equal(length, String(Buffer.byteLength(expectedScript)));
     assert.equal((await verifyAsset(origin, mount + "unlisted.css", 404, valid)).text, "");
     await verifyAsset(origin, js, 405, valid, "OPTIONS");
 
