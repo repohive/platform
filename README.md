@@ -112,7 +112,7 @@ separately approved, immutable read-only mount **outside this app** with
 - `REPOHIVE_REFERENCE_STORYBOOK_ROOT`: absolute, canonical mount root.
 - `REPOHIVE_REFERENCE_MANIFEST_SHA256`: SHA-256 of the verified manifest bytes.
 - `REPOHIVE_REFERENCE_SOURCE_COMMIT` and `REPOHIVE_REFERENCE_SOURCE_TREE`:
-  the exact verified `repohive/repohive-libs` build source.
+  the exact verified `repohive/libs` build source.
 
 Do not put Storybook files in `public/`, Next static output or a CDN. Every
 bundle file request rechecks Core, its exact manifest path, and size/digest.

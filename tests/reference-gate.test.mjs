@@ -16,7 +16,7 @@ const user = "1b71a4db-e4d8-4a11-a4d6-87a0aea3ff01";
 const zero = "00000000-0000-0000-0000-000000000000";
 const cookieName = "repohive_session";
 const cookie = (suffix = "R") => cookieName + "=rs_" + tenant.replaceAll("-", "") + "_" + suffix.repeat(43);
-const source = { repository: "repohive/repohive-libs", commit: "a".repeat(40), tree: "b".repeat(40) };
+const source = { repository: "repohive/libs", commit: "a".repeat(40), tree: "b".repeat(40) };
 const testFiles = {
   "assets/pilot.js": 'document.documentElement.dataset.referenceFixture = "ready";',
   "iframe.html": "<!doctype html><title>Fixture preview</title>",

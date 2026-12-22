@@ -8,7 +8,7 @@ export const STORYBOOK_MOUNT = "/reference/uic/book/";
 export const STORYBOOK_ENTRY = STORYBOOK_MOUNT + "index.html";
 
 const format = "repohive.storybook-static.v1";
-const repo = "repohive/repohive-libs";
+const repo = "repohive/libs";
 const validSegment = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$/u;
 const hex40 = /^[a-f0-9]{40}$/u;
 const hex64 = /^[a-f0-9]{64}$/u;
