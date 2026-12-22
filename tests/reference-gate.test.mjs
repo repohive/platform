@@ -168,7 +168,12 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     for (const entry of ["/reference/uic", "/reference/style"]) {
       const anonymous = await followNoRedirect(origin + entry);
       referenceRedirect(anonymous, origin, "/login", [["r", entry]]);
-      assert.equal(await anonymous.text(), "");
+      // Next may return its same-origin redirect target as a short plain-text body.
+      // The protected page must never have been rendered in either case.
+      const body = await anonymous.text();
+      const target = "/login?r=" + encodeURIComponent(entry);
+      assert.ok(body === "" || body === target || body === origin + target,
+        "Anonymous navigation must not return protected page content.");
     }
 
     for (const path of [mount + "index.html", mount + "iframe.html", mount + "index.json", js]) {
