@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { REFERENCE_STYLE_PATH } from "@/lib/return-path";
 import { requireReferencePage } from "@/lib/reference-page";
 import { ReferenceFrame } from "../ReferenceFrame";
-import "./reference-patterns.css";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,8 +12,8 @@ export default async function StylesReference() {
   return (
     <ReferenceFrame active={REFERENCE_STYLE_PATH} title="Styles">
       <p className="max-w-prose text-sm leading-relaxed text-muted">
-        Preview the styles bundled into Platform. Use these with semantic HTML and app-local
-        overrides; this page is not a stylesheet endpoint.
+        Preview the shared classes bundled into Platform. Open Patterns to inspect selectors,
+        interaction states and theme tokens.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <section className="rh-card space-y-3" aria-labelledby="buttons-title">
