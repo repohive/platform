@@ -35,7 +35,7 @@ Both hosts serve the same Next.js build. Configure DNS and TLS for both and pres
 
 The workspace sign-in flow keeps a signed-out visit's canonical dashboard path (including the exact `/setup` alias) and query in `/login?r=…`. A successful password sign-in or GitHub callback returns to that workspace path when valid. Existing mobile links may supply a single validated `next` value when `r` is absent. Missing, ambiguous or unsupported return targets fall back to `/dashboard`. GitHub uses Core's existing signed callback and may fall back on query values its URL guard declines (for example percent-encoded backslashes). Already signed-in users who open the workspace login or registration page go to `/dashboard`; new accounts still start in Setup. The separate public website owns its homepage opt-out; the platform root remains a dashboard alias. This change does not alter how Core chooses between a browser's legacy stored bearer and session cookie.
 
-The `admin.` host serves the operator console, sign-in page, framework assets, and API proxy. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator session on this host triggers Core logout and displays **403 — Not an authorized super-admin**. When the hosts share a session, this also revokes that session on the workspace host.
+The `admin.` host serves the operator console, sign-in page, framework assets, and API proxy. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator sees a local 403 denial and keeps their workspace session. Explicit logout is still available.
 
 ## Setup and Settings
 
@@ -95,42 +95,40 @@ After an update to the sibling Core contract, regenerate the client types.
 pnpm dlx openapi-typescript@7.13.0 ../core/packages/contracts/openapi.json -o src/lib/api-types.ts
 ```
 
-## S0 authenticated design reference
+## Authenticated design reference
 
-The Platform routes `/reference/uic` and `/reference/style` are off unless
-`REPOHIVE_REFERENCE_ORIGIN` is explicitly set at runtime to the exact normal
-Platform HTTPS origin. A numeric HTTP loopback origin is accepted for
-isolated tests. Both views verify the normal Core-issued session cookie on
-the server; bearer-only and service/development fallback sessions do not
-unlock them. No session-cookie scope changes are needed. New sign-in
-returns are limited to these two pages, not bundle assets.
+Set `REPOHIVE_REFERENCE_ORIGIN` to the exact Platform HTTPS origin. A numeric
+HTTP loopback origin is accepted for isolated tests. The reference is disabled
+without this setting. Only the following pages are accepted as login returns.
 
-The two page navigations are verified before redirect/render and in the server page. The component view launches `/reference/uic/book/index.html`. It requires a
-separately approved, immutable read-only mount **outside this app** with
-`manifest.json` and `site/`, and independently pinned values:
+- `/reference/uic` embeds the private Storybook.
+- `/reference/style` shows live HTML examples using the installed package.
+- `/reference/pattern` lists the bundled `.rh-*` selectors, declarations, states
+  and theme tokens. Search, copy and JSON download run in the current tab.
 
-- `REPOHIVE_REFERENCE_STORYBOOK_ROOT`: absolute, canonical mount root.
-- `REPOHIVE_REFERENCE_MANIFEST_SHA256`: SHA-256 of the verified manifest bytes.
-- `REPOHIVE_REFERENCE_SOURCE_COMMIT` and `REPOHIVE_REFERENCE_SOURCE_TREE`:
-  the exact verified `repohive/libs` build source.
+Middleware and each page verify a Core session cookie. Bearer-only and fallback
+sessions cannot open the reference. Every Storybook file request rechecks the
+session, manifest path, size and digest. Keep the bundle out of public assets,
+Next static output and CDNs. Treat same-origin stories as trusted Platform code.
 
-Do not put Storybook files in `public/`, Next static output or a CDN. Every
-bundle file request rechecks Core, its exact manifest path, and size/digest.
-This uses the existing Core `/me` verification; the extra calls should be
-measured on S0 before any expansion. Same-origin Storybook script is treated
-as trusted Platform code; use approved build inputs only, never arbitrary
-uploaded stories. Rollback is to remove the reference origin/mount settings,
-not to widen cookies, expose static files, or relax the bundle policy.
+The Platform deployment uses `ops/reference/compose.yml`. The private library
+workflow tests against a pinned Platform revision. On main it submits the
+verified archive to `/reference/publish`. The receiver verifies the GitHub
+Actions identity and digest before switching `current.json` atomically.
+Platform reads `REPOHIVE_REFERENCE_RELEASES` from a read-only volume. A failed
+upload leaves the previous release active. To roll back a bad story, revert
+the library change on main and let the same checks publish the revert.
+Disable the reference by unsetting the origin and redeploying Platform.
 
-The Styles view uses the public MIT CSS pattern snapshot from
-`repohive/docs@c7d99c125269df7cd7a26a3a19e8d5e48fb26ab2` (under
-`src/styles/repohive-design/patterns.css`). It is bundled with the app;
-the Styles route is an authenticated reference, not a runtime CSS CDN.
+Isolated tests can instead set `REPOHIVE_REFERENCE_STORYBOOK_ROOT` to a
+canonical external directory with `manifest.json` and `site/`. Supply
+`REPOHIVE_REFERENCE_MANIFEST_SHA256`, `REPOHIVE_REFERENCE_SOURCE_COMMIT`
+and `REPOHIVE_REFERENCE_SOURCE_TREE` from the verified build.
 
 ## Optional server-side Platform sign-in entry
 
 Set `REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN` to the exact normal Platform
-HTTPS origin to opt in. It is unset by default and independent of the S0
+HTTPS origin to opt in. It is unset by default and independent of the
 component reference settings. The isolated CI fixture uses a trusted
 loopback TLS proxy and synthetic Core response; never use a fixture cert
 for deployment.
@@ -141,7 +139,7 @@ same-origin `/dashboard`; no cookie is minted or widened. A missing,
 expired, invalid or unknown session leaves the regular form behavior.
 Background requests and `r`, `next`, `error` or exact `redirect=false`
 query parameters skip this new shortcut. The existing verified reference
-return still handles its two allowed document targets separately.
+return still handles the allowed reference documents separately.
 Admin routing, sign-in/sign-up submission, setup after a new signup, and
 the existing GitHub OAuth callback do not change.
 

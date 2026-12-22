@@ -103,9 +103,10 @@ async function loadBundle(): Promise<Bundle | null> {
     tree = active.tree;
     directory = join(releases, manifestSha);
   }
-  if (!isAbsolute(directory) || resolve(directory) !== directory || !hex64.test(manifestSha) ||
+  // This read-only runtime mount must stay outside the standalone build.
+  if (!isAbsolute(directory) || resolve(/* turbopackIgnore: true */ directory) !== directory || !hex64.test(manifestSha) ||
       !hex40.test(commit) || !hex40.test(tree)) return null;
-  const root = await realpath(directory);
+  const root = await realpath(/* turbopackIgnore: true */ directory);
   const app = await realpath(process.cwd());
   if (root !== directory || containedBy(root, app) || containedBy(app, root)) return null;
   const site = join(root, "site");
