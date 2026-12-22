@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  createWorkspaceSessionResolver,
   isWorkspaceAuthEntry, isWorkspaceAuthRecovery, isWorkspaceDocumentCandidate,
   verifyCoreWorkspaceSession, workspaceOriginForHost,
 } from "../src/lib/server-workspace-session.ts";
@@ -12,6 +13,7 @@ const person = {
   user: { id: "11111111-1111-4111-8111-111111111111" },
   tenant: { id: "11111111-1111-1111-1111-111111111111" },
 };
+const identity = { user_id: person.user.id, tenant_id: person.tenant.id };
 
 test("shortcut applies only to direct workspace form GET and HEAD routes", () => {
   for (const route of ["/login", "/signup"]) {
@@ -85,14 +87,14 @@ test("both consumers use configured, bounded Core verification and forward only 
     let calls = 0;
     assert.equal(await verifyCoreWorkspaceSession("theme=dark; " + cookie + "; sample=value", core, scope, async (url, init) => {
       calls += 1;
-      assert.equal(String(url), core + "/api/v1/auth/me");
+      assert.equal(String(url), core + "/api/v1/auth/session");
       assert.deepEqual(init.headers, { Accept: "application/json", Cookie: cookie });
       assert.equal(init.method, "GET");
       assert.equal(init.cache, "no-store");
       assert.equal(init.redirect, "error");
       assert.ok(init.signal instanceof AbortSignal);
       assert.equal(init.signal.aborted, false);
-      return Response.json(person);
+      return Response.json(identity);
     }), "verified");
     assert.equal(calls, 1);
   }
@@ -110,21 +112,61 @@ test("missing, malformed, ambiguous and oversize cookies do not call Core", asyn
   assert.equal(calls, 0);
 });
 
-test("Core proof rejects a fallback, wrong tenant, missing null token or unavailable reply", async () => {
+test("Core distinguishes revocation, invalid identity and unavailable replies without retries", async () => {
   for (const [reply, expected] of [
-    [() => new Response(null, { status: 401 }), "anonymous"],
+    [() => new Response(null, { status: 401 }), "revoked"],
+    [() => new Response(null, { status: 403 }), "revoked"],
     [() => new Response(null, { status: 503 }), "unavailable"],
     [() => new Response("not JSON", { headers: { "Content-Type": "application/json" } }), "unavailable"],
-    [() => Response.json({ ...person, user: { id: "00000000-0000-0000-0000-000000000000" } }), "anonymous"],
-    [() => Response.json({ ...person, tenant: { id: "22222222-2222-2222-2222-222222222222" } }), "anonymous"],
-    [() => Response.json({ ...person, tenant: { id: "00000000-0000-0000-0000-000000000000" } }), "anonymous"],
-    [() => Response.json({ user: person.user, tenant: person.tenant }), "anonymous"],
-    [() => Response.json({ ...person, padding: "X".repeat(70_000) }), "unavailable"],
-    [() => Response.json({ ...person, tenant: null }), "anonymous"],
+    [() => Response.json({ ...identity, user_id: "00000000-0000-0000-0000-000000000000" }), "anonymous"],
+    [() => Response.json({ ...identity, tenant_id: "22222222-2222-2222-2222-222222222222" }), "anonymous"],
+    [() => Response.json({ ...identity, tenant_id: "00000000-0000-0000-0000-000000000000" }), "anonymous"],
+    [() => Response.json({ ...identity, access_token: "fixture" }), "anonymous"],
+    [() => Response.json({ ...identity, padding: "X".repeat(1024) }), "unavailable"],
+    [() => Response.json({ ...identity, tenant_id: null }), "anonymous"],
+    [() => Response.json(person), "anonymous"],
     [() => { throw new DOMException("Synthetic deadline", "TimeoutError"); }, "unavailable"],
-  ]) assert.equal(await verifyCoreWorkspaceSession(cookie, core, "entry", async () => reply()), expected);
+  ]) {
+    let calls = 0;
+    assert.equal(await verifyCoreWorkspaceSession(cookie, core, "entry", async () => {
+      calls++;
+      return reply();
+    }), expected);
+    assert.equal(calls, 1);
+  }
+});
 
-  // The existing reference gate already supported a larger onboarding projection.
-  const big = () => Response.json({ ...person, padding: "X".repeat(70_000) });
-  assert.equal(await verifyCoreWorkspaceSession(cookie, core, "reference", async () => big()), "verified");
+test("only a missing route permits one backward-compatible check under the same deadline", async () => {
+  const large = { ...person, padding: "X".repeat(70_000) };
+  for (const [scope, body, expected] of [
+    ["entry", person, "verified"], ["reference", large, "verified"], ["entry", large, "unavailable"],
+    ["entry", { ...person, access_token: "service" }, "anonymous"],
+    ["entry", { user: person.user, tenant: person.tenant }, "anonymous"],
+    ["entry", { ...person, tenant: { id: person.user.id } }, "anonymous"],
+  ]) {
+    const calls = [];
+    const result = await verifyCoreWorkspaceSession(cookie, core, scope, async (url, init) => {
+      calls.push([String(url), init.signal, init.headers.Cookie]);
+      if (calls.length === 1) return new Response(null, { status: 404 });
+      return Response.json(body);
+    });
+    assert.equal(result, expected);
+    assert.deepEqual(calls, [
+      [core + "/api/v1/auth/session", calls[0][1], cookie],
+      [core + "/api/v1/auth/me", calls[0][1], cookie],
+    ]);
+    assert.equal(calls[0][1], calls[1][1]);
+  }
+});
+
+test("deduplication ends at the request boundary, including an in-flight lookup", async () => {
+  let reads = 0;
+  const fetchSession = async () => ++reads === 1 ? Response.json(identity) : new Response(null, { status: 401 });
+  const first = createWorkspaceSessionResolver(cookie, core, fetchSession);
+  const second = createWorkspaceSessionResolver(cookie, core, fetchSession);
+  assert.equal(reads, 0);
+  assert.deepEqual(await Promise.all([first("entry"), first("reference"), second("entry")]),
+    ["verified", "verified", "revoked"]);
+  assert.equal(await first("entry"), "verified");
+  assert.equal(reads, 2);
 });
