@@ -1,0 +1,31 @@
+# Applied only on the hosted Platform. Paths use Core's production Compose root.
+services:
+  platform:
+    volumes:
+      - reference_releases:/srv/reference:ro
+    environment:
+      REPOHIVE_REFERENCE_ORIGIN: https://platform.repohive.stashdev.com
+      REPOHIVE_REFERENCE_RELEASES: /srv/reference
+    depends_on:
+      reference-publisher:
+        condition: service_started
+  reference-publisher:
+    build:
+      context: ../platform/ops/reference
+      dockerfile_inline: |
+        FROM python:3.13-slim
+        RUN pip install --disable-pip-version-check --no-cache-dir 'PyJWT[crypto]==2.13.0' && mkdir /releases && chown 1001:1001 /releases
+        COPY receive.py /receive.py
+        USER 1001:1001
+        CMD ["python", "-B", "/receive.py"]
+    restart: unless-stopped
+    volumes:
+      - reference_releases:/releases
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    pids_limit: 32
+volumes:
+  reference_releases: {}
