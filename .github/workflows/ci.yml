@@ -26,8 +26,7 @@ jobs:
         run: pnpm exec tsc --noEmit
       - name: Production build
         run: pnpm build
-      - name: Verify authenticated design reference on synthetic S0
-        if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
+      - name: Verify authenticated design reference against an isolated session fixture
         run: node --test tests/reference-gate.test.mjs
       - name: Verify workspace entry and local Admin denial over synthetic HTTPS
         run: node --test tests/server-workspace-entry.test.mjs
