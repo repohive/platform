@@ -165,7 +165,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     const { origin } = enabled;
     const js = mount + "assets/pilot.js";
 
-    for (const entry of ["/reference/uic", "/reference/style"]) {
+    for (const entry of ["/reference/uic", "/reference/style", "/reference/pattern"]) {
       const anonymous = await followNoRedirect(origin + entry);
       referenceRedirect(anonymous, origin, "/login", [["r", entry]]);
       // Next may return its same-origin redirect target as a short plain-text body.
@@ -215,6 +215,13 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     assert.equal(style.status, 200);
     privateResponse(style);
     assert.match(await style.text(), /class="rh-button rh-button-primary"/u);
+    const pattern = await followNoRedirect(origin + "/reference/pattern", valid);
+    assert.equal(pattern.status, 200);
+    privateResponse(pattern);
+    assert.match(await pattern.text(), /<h1[^>]*>Patterns<\/h1>/u);
+    const returnToPattern = await followNoRedirect(origin + "/login?r=%2Freference%2Fpattern", valid);
+    referenceRedirect(returnToPattern, origin, "/reference/pattern");
+    await returnToPattern.body?.cancel();
     const alreadySignedIn = await followNoRedirect(origin + "/login?r=%2Freference%2Fstyle", valid);
     referenceRedirect(alreadySignedIn, origin, "/reference/style");
     await alreadySignedIn.body?.cancel();
