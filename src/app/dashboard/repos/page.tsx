@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertOctagon,
@@ -14,8 +14,9 @@ import {
   Wand2,
 } from "lucide-react";
 import {
+  deactivateRepository,
   fetchPolicyHistory,
-  fetchRepos,
+  notifySetupUpdated,
   pauseRepository,
   restorePolicySnapshot,
   resumeRepository,
@@ -23,12 +24,39 @@ import {
   type Repository,
 } from "@/lib/api";
 import { useEntitlements } from "@/components/FeatureGate";
+import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
+import {
+  readRepositoryWorkspace, repositoryFact, repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer,
+  type RepositoryWorkspace, type WorkspaceViewer,
+} from "@/lib/repository-capacity";
+import { useAuth } from "@/lib/auth";
 
 export default function ActiveReposPage() {
-  const { entitlements, killSwitch, toggleKillSwitch } = useEntitlements();
-  const [repos, setRepos] = useState<Repository[]>([]);
+  const { session } = useAuth();
+  const viewer = workspaceViewer(session);
+  if (!viewer) return <p role="status">Waiting for a workspace session…</p>;
+  return <WorkspaceRepositories key={viewer.key} initialViewer={viewer} />;
+}
+
+function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceViewer }) {
+  const [viewer] = useState(initialViewer);
+  const { entitlements: unscopedEntitlements, killSwitch: unscopedKillSwitch, toggleKillSwitch } = useEntitlements();
+  const entitlements = unscopedEntitlements?.tenant_id === viewer.tenantId ? unscopedEntitlements : null;
+  const killSwitch = entitlements ? unscopedKillSwitch : null;
+  const [snapshot, setSnapshot] = useState<RepositoryWorkspace | null>(null);
+  const repos = snapshot?.repos ?? [];
+  const capacity = snapshot?.capacity ?? null;
   const [loading, setLoading] = useState(true);
   const [busyRepoId, setBusyRepoId] = useState<string | null>(null);
+  const [inventoryUnavailable, setInventoryUnavailable] = useState(false);
+  const [confirmDeactivate, setConfirmDeactivate] = useState<{
+    repoId: string; scope: string; generation: number; fact: string;
+  } | null>(null);
+  const mutating = useRef(false);
+  const readVersion = useRef(0);
+  const historyVersion = useRef(0);
+  const alive = useRef(false);
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
   const [history, setHistory] = useState<PolicySnapshotDTO[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -36,71 +64,159 @@ export default function ActiveReposPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const generation = ++readVersion.current;
+    setConfirmDeactivate(null);
+    historyVersion.current += 1;
+    setSelectedRepo(null);
+    setHistory([]);
+    setHistoryLoading(false);
+    setSnapshot(null);
     setLoading(true);
-    try {
-      const res = await fetchRepos();
-      setRepos(res.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load repositories");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    const next = await readRepositoryWorkspace(viewer).catch(() => null);
+    if (!alive.current || generation !== readVersion.current) return;
+    setSnapshot(next);
+    setInventoryUnavailable(!next);
+    setLoading(false);
+  }, [viewer]);
 
   useEffect(() => {
-    load();
+    const recheck = () => { void load(); };
+    recheck();
+    window.addEventListener("focus", recheck);
+    window.addEventListener("storage", recheck);
+    return () => {
+      readVersion.current += 1;
+      window.removeEventListener("focus", recheck);
+      window.removeEventListener("storage", recheck);
+    };
   }, [load]);
 
   async function openHistory(repo: Repository) {
+    if (repo.tenant_id !== viewer.tenantId) return;
+    const generation = readVersion.current;
+    const historyEpoch = ++historyVersion.current;
+    const current = () => alive.current && generation === readVersion.current && historyEpoch === historyVersion.current;
     setSelectedRepo(repo);
     setHistoryLoading(true);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
       const rows = await fetchPolicyHistory(repo.id);
-      setHistory(rows);
+      if (current()) setHistory(rows.every(row => row.tenant_id === viewer.tenantId && row.repo_id === repo.id) ? rows : []);
     } catch {
-      setHistory([]);
+      if (current()) setHistory([]);
     } finally {
-      setHistoryLoading(false);
+      if (current()) setHistoryLoading(false);
     }
   }
 
   async function handleTogglePause(repo: Repository) {
+    if (!viewer.canManageRepositories || !repo.enabled || !snapshot || mutating.current || confirmDeactivate || repo.tenant_id !== viewer.tenantId) return;
+    const generation = readVersion.current;
+    const current = () => alive.current && generation === readVersion.current;
+    mutating.current = true;
     setBusyRepoId(repo.id);
     setNotice(null);
     setError(null);
     try {
-      const updated = repo.paused
-        ? await resumeRepository(repo.id)
-        : await pauseRepository(repo.id, "Paused via Active Repos Control Center");
-      setRepos((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-      setNotice(
-        updated.paused
-          ? `Paused automation on ${updated.full_name}.`
-          : `Resumed automation on ${updated.full_name}.`
-      );
+      const verified = await readRepositoryWorkspace(viewer);
+      if (!current()) return;
+      const fresh = verified.repos.find(item => item.id === repo.id);
+      if (!fresh || repositoryFact(verified, fresh) !== repositoryFact(snapshot, repo)) {
+        throw new Error("Repository status changed. Review it before trying again.");
+      }
+      const updated = fresh.paused
+        ? await resumeRepository(fresh.id)
+        : await pauseRepository(fresh.id, "Paused via Active Repos Control Center");
+      if (!current()) return;
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      if (updated.id !== fresh.id || updated.tenant_id !== viewer.tenantId
+          || updated.installation_id !== fresh.installation_id || updated.enabled !== true
+          || updated.paused !== !fresh.paused) {
+        throw new Error("The server did not confirm the repository change.");
+      }
+      setNotice(updated.paused
+        ? `Paused automation on ${updated.full_name}. It still uses a slot.`
+        : `Resumed automation on ${updated.full_name}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update repo state");
+      if (current()) setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to pause or resume repositories." : err instanceof Error ? err.message : "Failed to update repository state.");
     } finally {
-      setBusyRepoId(null);
+      if (current()) await load();
+      if (alive.current) setBusyRepoId(null);
+      mutating.current = false;
     }
   }
 
-  async function handleRestoreSnapshot(repo: Repository, snapshot: PolicySnapshotDTO) {
+  function proposeDeactivation(repo: Repository) {
+    if (!viewer.canManageRepositories || !snapshot || !repo.enabled || repo.tenant_id !== viewer.tenantId || mutating.current) return;
+    setConfirmDeactivate({ repoId: repo.id, scope: viewer.key, generation: readVersion.current,
+      fact: repositoryFact(snapshot, repo) });
+  }
+
+  async function handleDeactivate(repo: Repository) {
+    const bound = confirmDeactivate;
+    if (!viewer.canManageRepositories || !bound || bound.scope !== viewer.key || !repo.enabled || bound.repoId !== repo.id
+        || mutating.current || !snapshot || inventoryUnavailable) return;
+    const current = () => alive.current && bound.generation === readVersion.current;
+    if (!current()) return;
+    mutating.current = true;
+    setConfirmDeactivate(null);
+    setBusyRepoId(repo.id);
     setNotice(null);
     setError(null);
     try {
-      const restored = await restorePolicySnapshot(repo.id, snapshot.id);
-      setHistory((prev) => [restored, ...prev]);
-      setNotice(`Restored ${repo.full_name} to policy v${snapshot.version} (now v${restored.version}).`);
+      const verified = await readRepositoryWorkspace(viewer);
+      if (!current()) return;
+      const fresh = verified.repos.find(item => item.id === bound.repoId);
+      if (!fresh || !fresh.enabled || repositoryFact(verified, fresh) !== bound.fact) {
+        throw new Error("Repository status changed. Review it before confirming deactivation again.");
+      }
+      const updated = await deactivateRepository(fresh.id);
+      if (!current()) return;
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      if (updated.id !== fresh.id || updated.tenant_id !== viewer.tenantId
+          || updated.installation_id !== fresh.installation_id || updated.enabled !== false) {
+        throw new Error("The server did not confirm deactivation.");
+      }
+      setNotice(`Deactivation recorded for ${fresh.full_name}. This does not uninstall the GitHub App or remove history.`);
+      notifySetupUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Restore failed");
+      if (current()) setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to deactivate repositories." : err instanceof Error
+        ? err.message + " Check repository status before trying again."
+        : "Could not confirm deactivation. Check repository status before trying again.");
+    } finally {
+      if (current()) await load();
+      if (alive.current) setBusyRepoId(null);
+      mutating.current = false;
+    }
+  }
+
+  async function handleRestoreSnapshot(repo: Repository, selected: PolicySnapshotDTO) {
+    if (repo.tenant_id !== viewer.tenantId || selected.tenant_id !== viewer.tenantId || selected.repo_id !== repo.id) return;
+    const generation = readVersion.current;
+    const historyEpoch = historyVersion.current;
+    const current = () => alive.current && generation === readVersion.current && historyEpoch === historyVersion.current;
+    setNotice(null);
+    setError(null);
+    try {
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      const restored = await restorePolicySnapshot(repo.id, selected.id);
+      if (!current()) return;
+      await requireWorkspaceViewer(viewer);
+      if (!current() || restored.tenant_id !== viewer.tenantId || restored.repo_id !== repo.id) return;
+      setHistory((prev) => [restored, ...prev]);
+      setNotice(`Restored ${repo.full_name} to policy v${selected.version} (now v${restored.version}).`);
+    } catch (err) {
+      if (current()) setError(err instanceof Error ? err.message : "Restore failed.");
     }
   }
 
   const canKillSwitch = entitlements?.features?.["ops.kill_switch"]?.allowed ?? false;
-  const activeCount = repos.filter((r) => r.enabled && !r.paused).length;
-  const pausedCount = repos.filter((r) => r.paused).length;
-  const maxRepos = entitlements?.limits?.max_repos ?? 2;
+  const pausedCount = repos.filter((r) => r.enabled && r.paused).length;
+  const liveInstallations = new Set(snapshot?.status.github_installations.filter(row => !row.suspended_at).map(row => row.id));
 
   return (
     <div className="space-y-6">
@@ -110,13 +226,13 @@ export default function ActiveReposPage() {
             Fleet Control Center
           </p>
           <h1 className="font-display text-3xl text-ink mt-1">
-            Active GitHub Repositories
+            GitHub Repositories
           </h1>
           <p className="text-sm text-muted mt-1">
-            Pause individual repositories, inspect webhook health, re-sync <code className="font-mono">.agents/</code> rules, or restore earlier policy versions.
+            Choose which connected repositories run bots, pause them, or restore earlier policy versions.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        {viewer.canManageRepositories && <div className="flex items-center gap-2.5">
           <Link
             href="/dashboard/settings?tab=github"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-contrast text-contrast-fg text-xs font-medium hover:bg-contrast-hover"
@@ -124,28 +240,23 @@ export default function ActiveReposPage() {
             <Wand2 className="h-3.5 w-3.5" />
             Connect Repository
           </Link>
-        </div>
+        </div>}
       </div>
 
       {/* Top Operational KPIs + Kill Switch Card */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="rounded-xl border border-line bg-surface p-4">
-          <div className="font-mono text-[11px] uppercase text-muted">Active Repos</div>
-          <div className="text-2xl font-semibold text-ink mt-1">
-            {activeCount}{" "}
-            <span className="text-xs font-mono font-normal text-muted">
-              / {maxRepos > 999 ? "∞" : maxRepos}
-            </span>
-          </div>
+          <div className="font-mono text-[11px] uppercase text-muted mb-2">Repository Allowance</div>
+          <RepositoryCapacityState capacity={capacity} loading={loading} showManageLink={false} onRefresh={() => void load()} />
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="font-mono text-[11px] uppercase text-muted">Paused Repos</div>
-          <div className="text-2xl font-semibold text-ink mt-1">{pausedCount}</div>
+          <div className="text-2xl font-semibold text-ink mt-1">{loading || inventoryUnavailable ? "—" : pausedCount}</div>
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="font-mono text-[11px] uppercase text-muted">Concurrency Cap</div>
           <div className="text-2xl font-semibold text-ink mt-1">
-            {entitlements?.limits?.concurrency ?? 1}{" "}
+            {entitlements?.limits?.concurrency ?? "—"}{" "}
             <span className="text-xs font-mono font-normal text-muted">sandboxes</span>
           </div>
         </div>
@@ -159,12 +270,13 @@ export default function ActiveReposPage() {
           {canKillSwitch ? (
             <button
               type="button"
-              onClick={() =>
-                toggleKillSwitch(
-                  !killSwitch?.active,
-                  !killSwitch?.active ? "Halted from Active Repos Control Center" : undefined
-                )
-              }
+              onClick={() => {
+                void requireWorkspaceViewer(viewer).then(() => {
+                  if (alive.current) return toggleKillSwitch(
+                    !killSwitch?.active, !killSwitch?.active ? "Halted from Active Repos Control Center" : undefined,
+                  );
+                }).catch(() => { if (alive.current) setError("Could not confirm the workspace or update the kill switch."); });
+              }}
               className={`mt-2 w-full px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 killSwitch?.active
                   ? "bg-accent text-white hover:bg-accent-hover"
@@ -201,6 +313,11 @@ export default function ActiveReposPage() {
           <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
             Loading repositories...
           </div>
+        ) : inventoryUnavailable ? (
+          <div role="alert" className="rounded-xl border border-line bg-surface p-8 text-sm text-muted lg:col-span-2">
+            Could not load your repositories.{" "}
+            <button type="button" onClick={() => void load()} className="underline">Retry</button>
+          </div>
         ) : repos.length === 0 ? (
           <div className="rounded-xl border border-line bg-surface p-8 text-center lg:col-span-2">
             <p className="text-sm text-muted">No repositories connected yet.</p>
@@ -234,22 +351,23 @@ export default function ActiveReposPage() {
                   </div>
                   <span
                     className={`px-2.5 py-0.5 rounded-full border font-mono text-[11px] ${
-                      repo.paused
-                        ? "bg-accent/10 text-accent border-accent/30"
-                        : "bg-ok/10 text-ok border-ok/30"
+                      !repo.enabled ? "bg-stone text-muted border-line" :
+                        repo.paused || !liveInstallations.has(repo.installation_id)
+                          ? "bg-accent/10 text-accent border-accent/30" : "bg-ok/10 text-ok border-ok/30"
                     }`}
                   >
-                    {repo.paused ? "PAUSED" : "ACTIVE"}
+                    {!repo.enabled ? "NOT ACTIVATED" : !liveInstallations.has(repo.installation_id)
+                      ? "GITHUB ACCESS UNAVAILABLE" : repo.paused ? "PAUSED" : "ACTIVATED"}
                   </span>
                 </div>
 
-                {repo.paused && repo.paused_reason && (
+                {repo.enabled && repo.paused && repo.paused_reason && (
                   <p className="text-xs text-accent bg-accent/5 border border-accent/20 rounded px-3 py-1.5">
                     {repo.paused_reason}
                   </p>
                 )}
 
-                <div className="flex flex-wrap gap-1.5">
+                {repo.enabled && <div className="flex flex-wrap gap-1.5">
                   {["triage", "review", "fix", "bump_deps", "rebase"].map((ag) => (
                     <span
                       key={ag}
@@ -258,14 +376,14 @@ export default function ActiveReposPage() {
                       {ag}
                     </span>
                   ))}
-                </div>
+                </div>}
               </div>
 
               <div className="pt-3 border-t border-stone flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <button
+                <div className="flex flex-wrap items-center gap-2">
+                  {viewer.canManageRepositories && repo.enabled && <button
                     type="button"
-                    disabled={busyRepoId === repo.id}
+                    disabled={busyRepoId !== null || confirmDeactivate !== null}
                     onClick={() => handleTogglePause(repo)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                       repo.paused
@@ -279,7 +397,7 @@ export default function ActiveReposPage() {
                       : repo.paused
                         ? "Resume Bots"
                         : "Pause Bots"}
-                  </button>
+                  </button>}
 
                   <button
                     type="button"
@@ -289,16 +407,35 @@ export default function ActiveReposPage() {
                     <History className="h-3.5 w-3.5" />
                     Policy History
                   </button>
+                  {viewer.canManageRepositories && repo.enabled && <button type="button" disabled={busyRepoId !== null || confirmDeactivate !== null}
+                    onClick={() => proposeDeactivation(repo)}
+                    className="text-xs font-medium text-accent-deep underline disabled:opacity-60">
+                    Deactivate
+                  </button>}
                 </div>
 
-                <Link
+                {viewer.canManageRepositories && <Link
                   href={`/dashboard/setup?step=repos&repo=${encodeURIComponent(repo.id)}`}
                   className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  Re-sync .agents/
-                </Link>
+                  {repo.enabled ? "Re-sync .agents/" : "Choose in Guided Setup"}
+                </Link>}
               </div>
+              {confirmDeactivate?.repoId === repo.id && (
+                <section className="space-y-2 rounded-md border border-accent/30 bg-accent/5 p-3"
+                  aria-label={`Confirm deactivation of ${repo.full_name}`}>
+                  <p className="text-sm text-ink">Deactivate {repo.full_name}? This stops new bot runs for this repository without uninstalling the GitHub App or removing history.</p>
+                  <div className="flex flex-wrap gap-3">
+                    <button type="button" disabled={busyRepoId !== null} onClick={() => void handleDeactivate(repo)}
+                      className="text-sm font-medium text-accent-deep underline disabled:opacity-60">
+                      {busyRepoId === repo.id ? "Deactivating…" : "Confirm deactivation"}
+                    </button>
+                    <button type="button" disabled={busyRepoId !== null} onClick={() => setConfirmDeactivate(null)}
+                      className="text-sm text-muted underline disabled:opacity-60">Cancel</button>
+                  </div>
+                </section>
+              )}
             </div>
           ))
         )}
@@ -318,7 +455,7 @@ export default function ActiveReposPage() {
             </div>
             <button
               type="button"
-              onClick={() => setSelectedRepo(null)}
+              onClick={() => { historyVersion.current += 1; setSelectedRepo(null); }}
               className="text-xs font-mono text-muted hover:text-ink"
             >
               Close

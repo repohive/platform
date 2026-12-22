@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import {
-  fetchSetupStatus,
   SETUP_UPDATED_EVENT,
   type SetupItemDTO,
   type SetupStatusDTO,
 } from "@/lib/api";
 import { triggerHaptic } from "@/lib/mobile-bridge";
+import { useAuth } from "@/lib/auth";
+import { requireWorkspaceViewer, workspaceViewer } from "@/lib/repository-capacity";
 
 function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
   return [
@@ -38,7 +39,7 @@ function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
       configured: status.repos_activated > 0,
       detail:
         status.repos_activated > 0
-          ? status.repos_activated + " active"
+          ? status.repos_activated + " activated"
           : "Not configured",
       href: "/dashboard/repos",
     },
@@ -47,28 +48,34 @@ function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
 
 export function useWorkspaceSetup(initial: SetupStatusDTO | null) {
   const pathname = usePathname();
-  const [status, setStatus] = useState(initial);
+  const { session } = useAuth();
+  const viewer = workspaceViewer(session);
+  const scope = viewer?.key;
+  const [latest, setLatest] = useState<{ scope: string; status: SetupStatusDTO | null } | null>(null);
 
   useEffect(() => {
+    if (!viewer || !scope) return;
+    const owner = viewer;
+    const ownerScope = scope;
     let revision = 0;
     async function load() {
       const current = ++revision;
-      try {
-        const data = await fetchSetupStatus();
-        if (current === revision) setStatus(data);
-      } catch {
-        // Keep the session snapshot or last successful response.
-      }
+      const result = await requireWorkspaceViewer(owner).catch(() => null);
+      if (current === revision) setLatest({ scope: ownerScope, status: result?.onboarding ?? null });
     }
     void load();
     window.addEventListener(SETUP_UPDATED_EVENT, load);
+    window.addEventListener("focus", load);
+    window.addEventListener("storage", load);
     return () => {
-      revision++;
+      revision += 1;
       window.removeEventListener(SETUP_UPDATED_EVENT, load);
+      window.removeEventListener("focus", load);
+      window.removeEventListener("storage", load);
     };
-  }, [pathname]);
+  }, [pathname, scope]);
 
-  return status;
+  return scope ? (latest?.scope === scope ? latest.status : initial) : null;
 }
 
 const setupSteps: Record<string, string> = {
