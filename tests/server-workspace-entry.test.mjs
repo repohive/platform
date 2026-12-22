@@ -1,0 +1,251 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createServer, request as httpRequest } from "node:http";
+import { createServer as createHttpsServer, request as httpsRequest } from "node:https";
+import { tmpdir } from "node:os";
+import { checkServerIdentity } from "node:tls";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const tenant = "f28fca9e-3c59-4b19-91d6-a20e164929a8";
+const person = {
+  access_token: null,
+  tenant: { id: tenant },
+  user: { id: "1b71a4db-e4d8-4a11-a4d6-87a0aea3ff01" },
+};
+const cookie = "repohive_session=rs_" + tenant.replaceAll("-", "") + "_" + "Q".repeat(43);
+
+async function listen(server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server.address().port;
+}
+
+async function close(server) {
+  if (server?.listening) await new Promise((resolve) => server.close(resolve));
+}
+
+async function startPlatform(env) {
+  const reservation = createServer();
+  const port = await listen(reservation);
+  await close(reservation);
+  const child = spawn(process.execPath, ["server.js"], {
+    cwd: fileURLToPath(new URL("../.next/standalone/", import.meta.url)),
+    env: { ...process.env, ...env, HOSTNAME: "127.0.0.1", PORT: String(port),
+      REPOHIVE_REFERENCE_ORIGIN: "", NEXT_TELEMETRY_DISABLED: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  let startError;
+  const append = (chunk) => { log = (log + chunk.toString()).slice(-5000); };
+  child.stdout.on("data", append);
+  child.stderr.on("data", append);
+  child.once("error", (error) => { startError = error; });
+  const diagnostics = () => log.replace(/rs_[a-f0-9]{32}_[A-Za-z0-9_-]{43}/gu, "[fixture cookie]");
+  const stop = async () => {
+    if (startError || child.exitCode !== null || child.signalCode !== null) return;
+    const stopped = once(child, "exit");
+    child.kill();
+    const complete = await Promise.race([stopped.then(() => true), delay(1500, false, { ref: false })]);
+    if (!complete) {
+      child.kill("SIGKILL");
+      await stopped;
+    }
+  };
+  try {
+    const deadline = Date.now() + 12_000;
+    do {
+      if (startError || child.exitCode !== null) break;
+      const response = await fetch("http://127.0.0.1:" + port + "/", {
+        redirect: "manual", signal: AbortSignal.timeout(1200),
+      }).catch(() => null);
+      if (response) {
+        await response.body?.cancel();
+        return { port, stop, diagnostics };
+      }
+      await delay(150);
+    } while (Date.now() < deadline);
+    throw new Error("Synthetic Platform did not start. " + (startError?.message ?? "") + diagnostics());
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+function probe(origin, cert, path, { method = "GET", headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(path, origin);
+    const request = httpsRequest(target, {
+      method, headers, ca: cert, rejectUnauthorized: true, agent: false, timeout: 5000,
+      servername: "",
+      // HTTP Host variations don't alter the loopback TLS peer's identity.
+      checkServerIdentity: (_hostname, certificate) => checkServerIdentity(target.hostname, certificate),
+    }, (response) => {
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", (part) => { body += part; });
+      response.on("error", reject);
+      response.on("end", () => resolve({ status: response.statusCode, headers: response.headers, body }));
+    });
+    request.on("error", reject);
+    request.on("timeout", () => request.destroy(new Error("Synthetic HTTPS probe timed out.")));
+    request.end();
+  });
+}
+
+function assertWorkspaceRedirect(result, origin) {
+  assert.equal(result.status, 307);
+  assert.ok(result.headers.location);
+  assert.equal(new URL(result.headers.location, origin).href, origin + "/dashboard");
+  assert.match(result.headers["cache-control"] ?? "", /\bprivate\b/u);
+  assert.match(result.headers["cache-control"] ?? "", /\bno-store\b/u);
+  assert.equal(result.headers["set-cookie"], undefined);
+}
+
+test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { timeout: 70_000 }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "repohive-platform-https-fixture-"));
+  const observed = [];
+  let state = "verified";
+  let disabled;
+  let enabled;
+  let upstreamPort;
+  let proxy;
+  const core = createServer((r, response) => {
+    observed.push({ path: r.url, cookie: r.headers.cookie, bearer: r.headers.authorization });
+    if (r.url !== "/api/v1/auth/me" || r.headers.cookie !== cookie || state === "revoked") {
+      response.writeHead(401).end();
+    } else if (state === "unavailable") {
+      response.writeHead(503).end();
+    } else {
+      const identity = state === "service"
+        ? { ...person, user: { id: "00000000-0000-0000-0000-000000000000" } }
+        : state === "wrong-tenant" ? { ...person, tenant: { id: person.user.id } } : person;
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(identity));
+    }
+  });
+  try {
+    const keyPath = join(dir, "fixture.key");
+    const certPath = join(dir, "fixture.crt");
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+      "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+      "-keyout", keyPath, "-out", certPath], { stdio: "ignore", timeout: 10_000 });
+    const [key, cert] = await Promise.all([readFile(keyPath), readFile(certPath)]);
+    proxy = createHttpsServer({ key, cert }, (r, response) => {
+      if (!upstreamPort) return response.writeHead(503).end();
+      // The trusted fixture proxy overwrites authority forwarding just as a
+      // TLS terminator would, and can only reach this fixture's loopback app.
+      const upstream = httpRequest({
+        hostname: "127.0.0.1", port: upstreamPort, path: r.url, method: r.method, agent: false,
+        headers: { ...r.headers, "x-forwarded-proto": "https", "x-forwarded-host": r.headers.host },
+      }, (incoming) => {
+        response.writeHead(incoming.statusCode, incoming.headers);
+        incoming.pipe(response);
+      });
+      upstream.on("error", () => { if (!response.headersSent) response.writeHead(502); response.end(); });
+      r.pipe(upstream);
+    });
+    const origin = "https://127.0.0.1:" + await listen(proxy);
+    const settings = { API_INTERNAL_URL: "http://127.0.0.1:" + await listen(core) };
+    const navigation = { "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" };
+    const credentials = { Cookie: cookie, Authorization: "Bearer fixture-not-forwarded" };
+    const signedIn = { ...navigation, ...credentials };
+
+    disabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: "" });
+    upstreamPort = disabled.port;
+    const off = await probe(origin, cert, "/login", { headers: signedIn });
+    assert.equal(off.status, 200);
+    assert.equal(off.headers.location, undefined);
+    assert.equal(observed.length, 0);
+    await disabled.stop();
+
+    enabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: origin });
+    upstreamPort = enabled.port;
+
+    for (const path of ["/login", "/signup"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const result = await probe(origin, cert, path + "?campaign=fixture", { method, headers: signedIn });
+        assertWorkspaceRedirect(result, origin);
+        if (method === "HEAD") assert.equal(result.body, "");
+      }
+    }
+    assert.equal(observed.length, 4);
+    for (const hit of observed) assert.deepEqual(hit, { path: "/api/v1/auth/me", cookie, bearer: undefined });
+
+    for (const path of [
+      "/login?r=%2Fdashboard%2Fruns", "/login?r=%2Freference%2Fuic",
+      "/login?next=%2Fsetup", "/login?error=retry", "/login?r=", "/signup?r=%2Fdashboard",
+      "/login?redirect=false", "/signup?redirect=true&redirect=false",
+    ]) {
+      const result = await probe(origin, cert, path, { headers: signedIn });
+      assert.equal(result.status, 200, path);
+      assert.equal(result.headers.location, undefined, path);
+    }
+    for (const [label, headers] of [
+      ["unmarked legacy client", credentials],
+      ["Next prefetch header hidden by the adapter", { ...credentials, "next-router-prefetch": "1" }],
+      ["browser Next prefetch", { ...credentials, "next-router-prefetch": "1", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" }],
+      ["browser fetch", { ...credentials, "sec-fetch-mode": "same-origin", "sec-fetch-dest": "empty" }],
+      ["prefetch purpose", { ...signedIn, purpose: "prefetch" }],
+      ["prerender purpose", { ...signedIn, "sec-purpose": "prefetch;prerender" }],
+      ["iframe navigation", { ...signedIn, "sec-fetch-dest": "iframe" }],
+    ]) {
+      const result = await probe(origin, cert, "/login", { headers });
+      assert.equal(result.status, 200, label);
+      assert.equal(result.headers.location, undefined, label);
+    }
+
+    // Next can normalize an incomplete Flight request to this same page's
+    // _rsc URL. It must not issue our dashboard redirect or call Core.
+    const flight = await probe(origin, cert, "/login", { headers: {
+      ...credentials, rsc: "1", "next-router-prefetch": "1",
+      "sec-fetch-mode": "cors", "sec-fetch-dest": "empty",
+    } });
+    if (flight.headers.location) {
+      const target = new URL(flight.headers.location, origin);
+      assert.equal(flight.status, 307);
+      assert.equal(target.origin, origin);
+      assert.equal(target.pathname, "/login");
+      assert.ok(target.searchParams.has("_rsc"));
+    } else {
+      assert.ok(flight.status < 400, "The framework must be able to serve the Flight request.");
+    }
+    const wrongHost = await probe(origin, cert, "/login", {
+      headers: { ...signedIn, Host: "not-the-configured-platform.fixture" },
+    });
+    assert.equal(wrongHost.headers.location, undefined);
+    const admin = await probe(origin, cert, "/login", { headers: { Host: "admin.fixture" } });
+    assert.equal(admin.status, 200);
+    assert.match(admin.body, /RepoHive Super-Admin/u);
+    assert.equal(observed.length, 4, "Recovery, background, wrong-host and Admin traffic must not be probed.");
+
+    for (const headers of [{}, { Authorization: "Bearer fixture-only" }, { Cookie: cookie + "; " + cookie }]) {
+      const result = await probe(origin, cert, "/login", { headers: { ...navigation, ...headers } });
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.location, undefined);
+    }
+    assert.equal(observed.length, 4);
+    for (state of ["revoked", "unavailable", "service", "wrong-tenant"]) {
+      const result = await probe(origin, cert, "/login", { headers: signedIn });
+      assert.equal(result.status, 200, state);
+      assert.equal(result.headers.location, undefined, state);
+      assert.match(result.headers["cache-control"] ?? "", /\bno-store\b/u);
+    }
+    assert.equal(observed.length, 8);
+  } catch (error) {
+    for (const fixture of [enabled, disabled]) {
+      const log = fixture?.diagnostics();
+      if (log) t.diagnostic("Bounded synthetic fixture output:\n" + log);
+    }
+    throw error;
+  } finally {
+    await enabled?.stop();
+    await disabled?.stop();
+    await close(proxy);
+    await close(core);
+    await rm(dir, { recursive: true, force: true });
+  }
+});

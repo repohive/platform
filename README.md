@@ -94,3 +94,57 @@ After an update to the sibling Core contract, regenerate the client types.
 ```bash
 pnpm dlx openapi-typescript@7.13.0 ../core/packages/contracts/openapi.json -o src/lib/api-types.ts
 ```
+
+## S0 authenticated design reference
+
+The Platform routes `/reference/uic` and `/reference/style` are off unless
+`REPOHIVE_REFERENCE_ORIGIN` is explicitly set at runtime to the exact normal
+Platform HTTPS origin. A numeric HTTP loopback origin is accepted for
+isolated tests. Both views verify the normal Core-issued session cookie on
+the server; bearer-only and service/development fallback sessions do not
+unlock them. No session-cookie scope changes are needed. New sign-in
+returns are limited to these two pages, not bundle assets.
+
+The two page navigations are verified before redirect/render and in the server page. The component view launches `/reference/uic/book/index.html`. It requires a
+separately approved, immutable read-only mount **outside this app** with
+`manifest.json` and `site/`, and independently pinned values:
+
+- `REPOHIVE_REFERENCE_STORYBOOK_ROOT`: absolute, canonical mount root.
+- `REPOHIVE_REFERENCE_MANIFEST_SHA256`: SHA-256 of the verified manifest bytes.
+- `REPOHIVE_REFERENCE_SOURCE_COMMIT` and `REPOHIVE_REFERENCE_SOURCE_TREE`:
+  the exact verified `repohive/libs` build source.
+
+Do not put Storybook files in `public/`, Next static output or a CDN. Every
+bundle file request rechecks Core, its exact manifest path, and size/digest.
+This uses the existing Core `/me` verification; the extra calls should be
+measured on S0 before any expansion. Same-origin Storybook script is treated
+as trusted Platform code; use approved build inputs only, never arbitrary
+uploaded stories. Rollback is to remove the reference origin/mount settings,
+not to widen cookies, expose static files, or relax the bundle policy.
+
+The Styles view uses the public MIT CSS pattern snapshot from
+`repohive/docs@c7d99c125269df7cd7a26a3a19e8d5e48fb26ab2` (under
+`src/styles/repohive-design/patterns.css`). It is bundled with the app;
+the Styles route is an authenticated reference, not a runtime CSS CDN.
+
+## Optional server-side Platform sign-in entry
+
+Set `REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN` to the exact normal Platform
+HTTPS origin to opt in. It is unset by default and independent of the S0
+component reference settings. The isolated CI fixture uses a trusted
+loopback TLS proxy and synthetic Core response; never use a fixture cert
+for deployment.
+
+The shortcut only covers ordinary document GET and HEAD requests to
+`/login` and `/signup`. A verified existing Core cookie redirects to the
+same-origin `/dashboard`; no cookie is minted or widened. A missing,
+expired, invalid or unknown session leaves the regular form behavior.
+Background requests and `r`, `next`, `error` or exact `redirect=false`
+query parameters skip this new shortcut. The existing verified reference
+return still handles its two allowed document targets separately.
+Admin routing, sign-in/sign-up submission, setup after a new signup, and
+the existing GitHub OAuth callback do not change.
+
+This setting does not enable a server redirect on the separate marketing
+homepage or alter its existing `redirect=false` behavior. In particular,
+a host-only Platform cookie is not available to the marketing server.

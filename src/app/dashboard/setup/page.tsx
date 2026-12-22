@@ -2,11 +2,16 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { OptionsSelect } from "@/components/OptionsSelect";
+import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
+import {
+  privateRepositoryPlanRequired, readRepositoryWorkspace, repositoryActivationHold, repositoryFact,
+  repositoryInstallationUnavailable, repositoryLimitConflict, repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer,
+  type RepositoryWorkspace, type WorkspaceViewer,
+} from "@/lib/repository-capacity";
 import {
   CheckCircle2,
-  ExternalLink,
   GitBranch,
   KeyRound,
   Rocket,
@@ -16,8 +21,6 @@ import {
 import {
   createGithubManifest,
   deployRepoBots,
-  fetchRepos,
-  fetchSetupStatus,
   fetchWorkspaceSettings,
   githubInstallUrl,
   isSelfHostedSetup,
@@ -25,13 +28,12 @@ import {
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
+  type DeployBotsRequest,
   type DeployBotsResponse,
   type LlmTestResponse,
-  type SetupStatusDTO,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { Repository } from "@/lib/demo-data";
 
 type SetupStep = "github" | "llm" | "repos";
 type AgentId = "triage" | "fix" | "review" | "rebase" | "bump_deps" | "plan" | "build";
@@ -67,6 +69,7 @@ const ACTION_GROUP = "flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 
 
 const INSTALL_ERRORS = new Map([
   ["missing_session", "Your install session expired. Sign in and start the GitHub installation again."],
+  ["repo_manage_required", "Ask a workspace owner or admin to connect or manage the GitHub App."],
   ["pending_approval", "Your installation request is pending. Ask a GitHub organization owner to approve it."],
   ["installation_in_use", "This GitHub installation is already connected to another RepoHive workspace."],
   ["workspace_mismatch", "This installation was started in another workspace. Sign in to that workspace and try again."],
@@ -82,18 +85,39 @@ function repoCountLabel(count: number) {
   return `${count} ${count === 1 ? "repository" : "repositories"}`;
 }
 
-function GuidedSetup() {
-  const { session } = useAuth();
+function verifiedSetupPr(result: DeployBotsResponse, expectedName: string): string | null {
+  if (result.status !== "pr_opened" || typeof result.pr_url !== "string") return null;
+  try {
+    const url = new URL(result.pr_url);
+    const parts = url.pathname.split("/");
+    if (url.origin !== "https://github.com" || url.username || url.password || url.search || url.hash
+        || parts[0] !== "" || parts.length !== 5 || parts[3] !== "pull" || !/^[1-9][0-9]*$/.test(parts[4])
+        || `${parts[1]}/${parts[2]}`.toLowerCase() !== expectedName.toLowerCase()) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   const params = useSearchParams();
   const requestedStep = params.get("step");
   const requestedRepo = params.get("repo");
-  const [status, setStatus] = useState<SetupStatusDTO | null>(null);
+  const [snapshot, setSnapshot] = useState<RepositoryWorkspace | null>(null);
+  const status = snapshot?.status ?? null;
+  const repos = snapshot?.repos ?? [];
   const [settings, setSettings] = useState<WorkspaceSettingsDTO | null>(null);
-  const [repos, setRepos] = useState<Repository[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [statusLoadFailed, setStatusLoadFailed] = useState(false);
+  const [inventoryUnavailable, setInventoryUnavailable] = useState(false);
+  const [connectionLoading, setConnectionLoading] = useState(true);
+  const alive = useRef(false);
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const connectionVersion = useRef(0);
+  const previewVersion = useRef(0);
+  const sending = useRef(false);
 
   // Step 1: GitHub connection
   const [appName, setAppName] = useState("RepoHive Bot");
@@ -128,37 +152,41 @@ function GuidedSetup() {
   // Preview and deploy within the repository step.
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<DeployBotsResponse | null>(null);
+  const [previewRequest, setPreviewRequest] = useState<{
+    repoId: string; scope: string; generation: number; previewEpoch: number; fact: string; payload: DeployBotsRequest;
+  } | null>(null);
   const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [deploying, setDeploying] = useState(false);
-  const [deployed, setDeployed] = useState<DeployBotsResponse | null>(null);
+  const [deployed, setDeployed] = useState<{ repoId: string; installationId: string; repoName: string; prUrl: string | null } | null>(null);
 
-  async function refreshConnection() {
-    const [st, rp] = await Promise.all([fetchSetupStatus().catch(() => null), fetchRepos()]);
-    setStatus(st);
-    setStatusLoadFailed(!st);
-    if (st) {
-      notifySetupUpdated();
-    }
-    const available = rp.demo ? [] : rp.data;
-    setRepos(available);
-    setSelectedRepoId((current) => {
-      const selected = available.find((repo) => repo.id === current)
-        ?? available.find((repo) => repo.id === requestedRepo)
-        ?? available[0];
-      return selected?.id ?? "";
-    });
+  async function refreshConnection(retainOutcome = false) {
+    const generation = ++connectionVersion.current;
+    clearPreview();
+    if (!retainOutcome) setDeployed(null);
+    setSnapshot(null);
+    setConnectionLoading(true);
+    const next = await readRepositoryWorkspace(viewer).catch(() => null);
+    if (!alive.current || generation !== connectionVersion.current) return;
+    setSnapshot(next);
+    if (!next) setDeployed(null);
+    setStatusLoadFailed(!next);
+    setInventoryUnavailable(!next);
+    setSelectedRepoId((current) => next?.repos.some((repo) => repo.id === current) ? current : "");
+    setConnectionLoading(false);
   }
 
-  async function refreshAll() {
-    const [, ws] = await Promise.all([
-      refreshConnection(),
-      fetchWorkspaceSettings().catch(() => null),
-    ]);
-    if (ws) {
+  async function refreshAll(retainOutcome = false) {
+    const connection = refreshConnection(retainOutcome);
+    const generation = connectionVersion.current;
+    const [, ws] = await Promise.all([connection, fetchWorkspaceSettings().catch(() => null)]);
+    if (!alive.current || generation !== connectionVersion.current) return;
+    if (ws?.tenant_id === viewer.tenantId) {
       setSettings(ws);
       setManualAppId(ws.github_app_id ?? "");
       setManualSlug(ws.github_app_slug ?? "");
       setDefaultModel(ws.default_model);
+    } else {
+      setSettings(null);
     }
   }
 
@@ -171,69 +199,104 @@ function GuidedSetup() {
       } else {
         const count = url.searchParams.get("repos");
         const summary = count && /^\d+$/.test(count) ? ` Synced ${repoCountLabel(Number(count))}.` : "";
-        setBanner(`GitHub App installed.${summary}`);
+        setBanner(`GitHub App installed.${summary} Choose which repositories to activate in Repos & Bots.`);
       }
       for (const key of ["github_error", "github_installed", "repos"]) url.searchParams.delete(key);
       window.history.replaceState(null, "", url);
     }
     void refreshAll();
+    const recheck = () => { void refreshConnection(); };
+    window.addEventListener("focus", recheck);
+    window.addEventListener("storage", recheck);
+    window.addEventListener("popstate", recheck);
+    return () => {
+      connectionVersion.current += 1;
+      previewVersion.current += 1;
+      window.removeEventListener("focus", recheck);
+      window.removeEventListener("storage", recheck);
+      window.removeEventListener("popstate", recheck);
+    };
   }, []);
 
   const nextIncompleteStep = !status?.github_connected ? "github" : !status.llm_configured ? "llm" : "repos";
   const step = requestedStep === "github" || requestedStep === "llm" || requestedStep === "repos"
     ? requestedStep : nextIncompleteStep;
 
-  function setStep(next: SetupStep) {
+  function clearPreview() {
+    previewVersion.current += 1;
     setPreview(null);
+    setPreviewRequest(null);
+  }
+
+  function setStep(next: SetupStep) {
+    if (sending.current) return;
+    clearPreview();
     setDeployed(null);
     const url = new URL(window.location.href);
     url.searchParams.set("step", next);
     window.history.pushState(null, "", url);
   }
 
-  const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
-  const showInstall = status && (!selfHosted || Boolean(status.github_app_slug));
+  const selfHosted = status && isSelfHostedSetup(status);
+  const capacity = snapshot?.capacity ?? null;
+  const selectedRepo = repos.find((repo) => repo.id === selectedRepoId);
+  const orderedRepos = [...repos].sort((left, right) =>
+    Number(right.id === requestedRepo) - Number(left.id === requestedRepo));
+  const liveInstallations = new Set(status?.github_installations.filter(row => !row.suspended_at).map(row => row.id));
+  const activationHold = snapshot && selectedRepo ? repositoryActivationHold(snapshot, selectedRepo) : null;
+  const selectionReady = Boolean(viewer.canManageRepositories && selectedRepo && snapshot && !connectionLoading
+    && !inventoryUnavailable && !activationHold);
+  const showInstall = viewer.canManageRepositories && status && (!selfHosted || Boolean(status.github_app_slug));
   const installations = status?.github_installations ?? [];
   const installUrl = status && githubInstallUrl(status, Boolean(selfHosted));
   const defaultPublicUrl = status?.api_public_url?.trim() || (typeof window !== "undefined" ? window.location.origin : "");
   const manifestPublicUrl = publicUrl ?? defaultPublicUrl;
 
   async function handleManifestRegister() {
+    if (!viewer.canManageRepositories) return;
     setError(null);
     setBanner(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
+      const generation = connectionVersion.current;
       const res = await createGithubManifest({
         app_name: appName.trim() || "RepoHive Bot",
         public_url: manifestPublicUrl.trim() || defaultPublicUrl,
       });
+      if (!alive.current || generation !== connectionVersion.current) return;
       setManifestPayload({ action_url: res.action_url, manifest_json: res.manifest_json });
       setBanner("GitHub App Manifest generated! Submitting to GitHub...");
       setTimeout(() => {
-        manifestFormRef.current?.submit();
+        if (alive.current && generation === connectionVersion.current) manifestFormRef.current?.submit();
       }, 150);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not generate GitHub App Manifest");
+      setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to connect the GitHub App." : err instanceof Error ? err.message : "Could not generate GitHub App Manifest");
     }
   }
 
   async function handleSaveManualGithub(e: React.FormEvent) {
     e.preventDefault();
+    if (!viewer.canManageRepositories) return;
     setError(null);
     setBanner(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const updated = await updateGithubSettings({
         github_app_id: manualAppId || undefined,
         github_app_slug: manualSlug || undefined,
         github_private_key_pem: manualPem || undefined,
         github_webhook_secret: manualWebhookSecret || undefined,
       });
+      if (!alive.current || updated.tenant_id !== viewer.tenantId) return;
       setSettings(updated);
       setManualPem("");
       setManualWebhookSecret("");
       setBanner("GitHub App credentials encrypted and saved.");
       await refreshAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save GitHub settings");
+      setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to change GitHub settings." : err instanceof Error ? err.message : "Could not save GitHub settings");
     }
   }
 
@@ -242,6 +305,8 @@ function GuidedSetup() {
     setError(null);
     setBanner(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const updated = await updateLlmSettings({
         llm_mode: llmMode,
         default_model: defaultModel,
@@ -250,6 +315,7 @@ function GuidedSetup() {
         anthropic_api_key: anthropicKey || undefined,
         openrouter_api_key: openrouterKey || undefined,
       });
+      if (!alive.current || updated.tenant_id !== viewer.tenantId) return;
       setSettings(updated);
       setOpenaiKey("");
       setAnthropicKey("");
@@ -268,11 +334,14 @@ function GuidedSetup() {
     setError(null);
     setTestResult(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const res = await testLlmSettings({
         provider: testProvider,
         model: defaultModel,
       });
-      setTestResult(res);
+      await requireWorkspaceViewer(viewer);
+      if (alive.current) setTestResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "LLM verification failed");
     }
@@ -292,7 +361,7 @@ function GuidedSetup() {
     }
   }
 
-  function buildDeployPayload(dryRun: boolean) {
+  function buildDeployPayload(dryRun: boolean): DeployBotsRequest {
     return {
       agents: enabledAgents,
       stack_preset: stackPreset,
@@ -320,39 +389,113 @@ function GuidedSetup() {
 
   async function generatePreview() {
     setError(null);
-    if (!selectedRepoId) return;
+    if (!selectionReady || !snapshot || !selectedRepo || previewing || sending.current) return;
+    const repoId = selectedRepo.id;
+    const payload = buildDeployPayload(true);
+    const generation = connectionVersion.current;
+    const previewEpoch = ++previewVersion.current;
+    const current = () => alive.current && generation === connectionVersion.current && previewEpoch === previewVersion.current;
     setPreviewing(true);
     setActiveFileIdx(0);
     try {
-      const res = await deployRepoBots(selectedRepoId, buildDeployPayload(true));
-      setPreview(res);
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      const result = await deployRepoBots(repoId, payload);
+      if (!current()) return;
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      if (result.dry_run !== true || result.status !== "preview" || result.repo_id !== repoId
+          || result.full_name !== selectedRepo.full_name || !Array.isArray(result.files) || !result.files.length) {
+        setError("The preview did not match the selected repository. Generate a new preview.");
+        return;
+      }
+      setPreviewRequest({ repoId, scope: viewer.key, generation, previewEpoch,
+        fact: repositoryFact(snapshot, selectedRepo), payload });
+      setPreview(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not preview the repository configuration.");
+      if (current()) {
+        setError(err instanceof Error ? err.message : "Could not preview the repository configuration.");
+      }
     } finally {
-      setPreviewing(false);
+      if (alive.current) setPreviewing(false);
     }
   }
 
   async function handleDeployBots() {
-    if (!selectedRepoId) return;
+    const bound = previewRequest;
+    if (!bound || bound.scope !== viewer.key || !selectionReady || sending.current
+        || preview?.repo_id !== selectedRepoId || bound.repoId !== selectedRepoId) return;
+    const current = () => alive.current && bound.generation === connectionVersion.current
+      && bound.previewEpoch === previewVersion.current;
+    if (!current()) return;
+    sending.current = true;
     setDeploying(true);
     setError(null);
+    setBanner(null);
+    setDeployed(null);
     try {
-      const res = await deployRepoBots(selectedRepoId, buildDeployPayload(false));
-      setDeployed(res);
+      const verified = await readRepositoryWorkspace(viewer);
+      if (!current()) return;
+      const repo = verified.repos.find(item => item.id === bound.repoId);
+      if (!repo || repositoryFact(verified, repo) !== bound.fact || repositoryActivationHold(verified, repo)) {
+        setError("Repository access or allowance changed. Review the latest status and create a new preview.");
+        await refreshConnection();
+        return;
+      }
+      // Send once, using only the chosen ID and the configuration the user previewed.
+      // Core independently authenticates and rechecks scope, role and quota under lock.
+      const result = await deployRepoBots(bound.repoId, { ...bound.payload, dry_run: false });
+      if (!current()) return;
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
+      if (result.repo_id !== bound.repoId || result.full_name !== repo.full_name || result.dry_run !== false
+          || !["configured_locally", "pr_opened"].includes(result.status)) {
+        setError("Could not confirm activation. Check repository status before trying again.");
+        await refreshConnection();
+        return;
+      }
+      clearPreview();
+      setDeployed({ repoId: repo.id, installationId: repo.installation_id, repoName: repo.full_name, prUrl: verifiedSetupPr(result, repo.full_name) });
       window.history.replaceState(null, "", "/dashboard/setup");
-      setBanner(res.message);
-      await refreshAll();
+      notifySetupUpdated();
+      await refreshAll(true);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Install the GitHub App on a repository first, then click Deploy & Activate Bots."
-      );
+      if (!current()) return;
+      if (repositoryLimitConflict(err)) {
+        setError("The server reports no available slot. Check the refreshed allowance before choosing a repository again.");
+      } else if (privateRepositoryPlanRequired(err)) {
+        setError("Your Cloud plan does not support private repositories. Choose a public repository or view plans.");
+      } else if (repositoryManagementRequired(err)) {
+        setError("Ask a workspace owner or admin to manage repositories.");
+      } else if (repositoryInstallationUnavailable(err)) {
+        setError("The GitHub installation is no longer available. Reconnect it in Settings.");
+      } else {
+        setError(err instanceof Error
+          ? err.message + " Check repository status before trying again."
+          : "Could not confirm activation. Check repository status before trying again.");
+      }
+      await refreshConnection();
     } finally {
-      setDeploying(false);
+      if (alive.current) setDeploying(false);
+      sending.current = false;
     }
   }
+
+  const activationStillPresent = deployed && snapshot?.repos.some(repo => repo.id === deployed.repoId
+    && repo.installation_id === deployed.installationId && repo.enabled === true);
+  const activationOutcome = deployed && (
+    <section role="status" className="rounded-md border border-line-strong bg-paper p-3 text-sm text-ink">
+      {deployed.prUrl ? <>
+        RepoHive recorded activation for {deployed.repoName} and opened a GitHub setup pull request. Review it before merging.{" "}
+        <a href={deployed.prUrl} target="_blank" rel="noreferrer" className="underline">View setup pull request</a>
+      </> : <>
+        RepoHive recorded activation for {deployed.repoName}, but did not confirm a GitHub setup pull request. A setup branch or some files may already exist. Check GitHub before trying again.
+      </>}
+      {snapshot && !activationStillPresent && <p className="mt-1 text-muted">
+        The latest inventory no longer shows this repository activated under the same GitHub installation.
+      </p>}
+    </section>
+  );
 
   const STEP_TABS: Array<{ id: SetupStep; label: string; icon: React.ComponentType<{ className?: string }>; done?: boolean }> = [
     { id: "github", label: "1. Connect GitHub", icon: GitBranch, done: status?.github_connected },
@@ -364,11 +507,11 @@ function GuidedSetup() {
     return (
       <section className="max-w-2xl space-y-4 rounded-xl border border-line bg-surface p-6 sm:p-8">
         <CheckCircle2 className="h-7 w-7 text-ok" aria-hidden="true" />
-        <h1 className="font-display text-4xl">Setup complete</h1>
-        <p className="text-sm text-muted">GitHub is connected and your LLM key is configured. Active repositories · {status.repos_activated}</p>
+        <h1 className="font-display text-4xl">Workspace connected</h1>
+        <p className="text-sm text-muted">GitHub is connected and your LLM key is configured. Activated repositories · {status.repos_activated}</p>
         {banner && <p role="status" className="text-sm text-ok">{banner}</p>}
         {error && <p role="alert" className="text-sm text-accent-deep">{error}</p>}
-        {deployed?.pr_url && <a href={deployed.pr_url} className="block text-sm underline">View setup pull request</a>}
+        {activationOutcome}
         <div className="flex flex-wrap items-center gap-4">
           <Link href="/dashboard/settings" className={BTN_PRIMARY}>Workspace settings</Link>
           <button type="button" onClick={() => setStep("repos")} className="text-sm underline">Deploy bots to a repository</button>
@@ -429,6 +572,8 @@ function GuidedSetup() {
         </div>
       )}
 
+      {activationOutcome}
+
       {/* STEP 1: Connect GitHub */}
       {step === "github" && (
         <div className="space-y-6">
@@ -442,6 +587,7 @@ function GuidedSetup() {
               ) : "Loading GitHub setup…"}
             </div>
           )}
+          {!viewer.canManageRepositories && <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change the GitHub App.</p>}
           {(showInstall || installations.length > 0) && (
             <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
               {showInstall && (
@@ -472,7 +618,7 @@ function GuidedSetup() {
             </section>
           )}
 
-          {selfHosted && (
+          {selfHosted && viewer.canManageRepositories && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <section className="rounded-xl border border-line bg-surface p-4 sm:p-6 space-y-4">
                 <div className="space-y-1">
@@ -750,7 +896,11 @@ function GuidedSetup() {
 
       {/* STEP 3: Repos, Bots & Guardrails */}
       {step === "repos" && !preview && (
-        <fieldset disabled={previewing} className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
+        <fieldset disabled={previewing || deploying} className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
+          <p className="text-sm text-muted">GitHub access lets RepoHive discover repositories. Choose one to configure and activate. Discovery does not activate bots.</p>
+          {!viewer.canManageRepositories && <p role="status" className="text-sm text-muted">Repository activation requires a workspace owner or admin in an active workspace.</p>}
+          <RepositoryCapacityState capacity={capacity} loading={connectionLoading}
+            onRefresh={() => void refreshConnection()} />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-1.5">
               <label htmlFor="select-repo" className="block text-sm font-medium">
@@ -758,18 +908,37 @@ function GuidedSetup() {
               </label>
               <OptionsSelect
                 optionCount={repos.length}
-                emptyLabel="No repositories connected yet"
+                emptyLabel={connectionLoading ? "Loading repositories…" : inventoryUnavailable
+                  ? "Repositories unavailable" : "No repositories discovered yet"}
                 id="select-repo"
+                disabled={connectionLoading || inventoryUnavailable}
                 value={selectedRepoId}
-                onChange={(e) => setSelectedRepoId(e.target.value)}
+                onChange={(e) => { setSelectedRepoId(e.target.value); clearPreview(); }}
                 className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
               >
-                {repos.map((r) => (
+                <option value="">Choose a repository</option>
+                {orderedRepos.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.full_name} ({r.default_branch})
+                    {r.full_name} · {!r.enabled ? "Not activated" : !liveInstallations.has(r.installation_id)
+                      ? "Activated · GitHub access unavailable" : r.paused ? "Paused" : "Activated"}
                   </option>
                 ))}
               </OptionsSelect>
+              {inventoryUnavailable && <p role="alert" className="text-sm text-accent-deep">
+                Could not load GitHub repositories.{" "}
+                <button type="button" onClick={() => void refreshConnection()} className="underline">Retry</button>
+              </p>}
+              {activationHold === "limit_reached" && <p role="status" className="text-sm text-accent-deep">There is no slot for a new repository. Existing eligible repositories can still be configured.</p>}
+              {activationHold === "over_limit" && <p role="status" className="text-sm text-accent-deep">
+                This workspace is above its plan allowance.{" "}
+                <Link href="/dashboard/repos" className="underline">Manage activated repositories</Link>
+                {" "}or <Link href="/dashboard/billing" className="underline">view plans</Link> before configuring repositories.
+              </p>}
+              {activationHold === "private_plan" && <p role="status" className="text-sm text-accent-deep">
+                Your Cloud plan does not support configuring private repositories.{" "}
+                <Link href="/dashboard/billing" className="underline">View plans</Link>
+              </p>}
+              {activationHold === "installation_unavailable" && <p role="status" className="text-sm text-accent-deep">This GitHub installation is unavailable. Ask an owner or admin to check GitHub Settings.</p>}
             </div>
 
             <div className="rounded-lg border border-panel bg-panel text-panel-fg p-4 flex items-center justify-between gap-4">
@@ -901,7 +1070,7 @@ function GuidedSetup() {
             </button>
             <button
               type="button"
-              disabled={!selectedRepoId || previewing}
+              disabled={!selectionReady || previewing || deploying}
               onClick={() => void generatePreview()}
               className={BTN_PRIMARY}
             >
@@ -924,34 +1093,21 @@ function GuidedSetup() {
                 {preview?.files.length ?? 0} validated files ready
               </p>
             </div>
-            <button
-              type="button"
-              disabled={deploying}
-              onClick={handleDeployBots}
-              className={`${BTN_PRIMARY} sm:px-5`}
-            >
-              <Rocket className="h-4 w-4" />
-              {deploying ? "Deploying bots..." : "Deploy & Activate Bots"}
-            </button>
-          </div>
-
-          {deployed && (
-            <div className="rounded-lg border border-ok/40 bg-ok/10 p-4 text-sm text-ok space-y-1">
-              <div className="font-semibold">Status: {deployed.status}</div>
-              <div>{deployed.message}</div>
-              {deployed.pr_url && (
-                <a
-                  href={deployed.pr_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 underline font-mono text-xs pt-1"
-                >
-                  {deployed.pr_url}
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={deploying} onClick={clearPreview} className={BTN_BACK}>
+                Change selection
+              </button>
+              <button
+                type="button"
+                disabled={deploying || !selectionReady || previewRequest?.repoId !== selectedRepoId}
+                onClick={handleDeployBots}
+                className={`${BTN_PRIMARY} sm:px-5`}
+              >
+                <Rocket className="h-4 w-4" />
+                {deploying ? "Deploying bots…" : selectedRepo?.enabled ? "Deploy configuration" : "Deploy & Activate Bots"}
+              </button>
             </div>
-          )}
+          </div>
 
           {preview && preview.files.length > 0 && (
             <div className="space-y-3">
@@ -978,7 +1134,7 @@ function GuidedSetup() {
           )}
 
           <div className={ACTION_BAR}>
-            <button type="button" disabled={deploying} onClick={() => setPreview(null)} className={BTN_BACK}>
+            <button type="button" disabled={deploying} onClick={clearPreview} className={BTN_BACK}>
               ← Edit guardrails
             </button>
           </div>
@@ -989,9 +1145,12 @@ function GuidedSetup() {
 }
 
 export default function GuidedSetupPage() {
+  const { session } = useAuth();
+  const viewer = workspaceViewer(session);
+  if (!viewer) return <p role="status">Waiting for a workspace session…</p>;
   return (
     <Suspense fallback={<p role="status">Loading setup…</p>}>
-      <GuidedSetup />
+      <GuidedSetup key={viewer.key} viewer={viewer} />
     </Suspense>
   );
 }

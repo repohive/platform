@@ -1,9 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  fetchSetupStatus,
   fetchWorkspaceSettings,
   githubInstallUrl,
   isSelfHostedSetup,
@@ -18,6 +18,7 @@ import {
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer, type WorkspaceViewer } from "@/lib/repository-capacity";
 import { MobileNotificationsCard } from "@/components/MobileNotificationsCard";
 import { triggerHaptic } from "@/lib/mobile-bridge";
 
@@ -31,7 +32,12 @@ function parseTabParam(raw: string | null): TabId | null {
   return null;
 }
 
-function WorkspaceSettingsContent() {
+function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceViewer }) {
+  const [viewer] = useState(initialViewer);
+  const alive = useRef(false);
+  const readVersion = useRef(0);
+  const syncingRef = useRef(false);
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const searchParams = useSearchParams();
   const { session, logout } = useAuth();
   const [tab, setTab] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
@@ -66,11 +72,19 @@ function WorkspaceSettingsContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    void fetchSetupStatus()
-      .then(setStatus)
-      .catch(() => setError("Could not load GitHub setup status."));
-    void fetchWorkspaceSettings()
-      .then((data) => {
+    async function reload() {
+      const generation = ++readVersion.current;
+      setStatus(null);
+      setWs(null);
+      try {
+        await requireWorkspaceViewer(viewer);
+        if (!alive.current || generation !== readVersion.current) return;
+        const data = await fetchWorkspaceSettings();
+        if (!alive.current || generation !== readVersion.current) return;
+        const auth = await requireWorkspaceViewer(viewer);
+        if (!alive.current || generation !== readVersion.current) return;
+        if (data.tenant_id !== viewer.tenantId) throw new Error("Workspace settings scope changed.");
+        setStatus(auth.onboarding);
         setWs(data);
         setAppId(data.github_app_id ?? "");
         setAppSlug(data.github_app_slug ?? "");
@@ -78,44 +92,66 @@ function WorkspaceSettingsContent() {
         setFallbacks(data.fallback_models.join(", "));
         setDriver(data.sandbox_driver);
         setConcurrency(data.max_concurrency);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load settings"));
-  }, []);
+      } catch (err) {
+        if (alive.current && generation === readVersion.current) {
+          setError(err instanceof Error ? err.message : "Could not load workspace settings.");
+        }
+      }
+    }
+    void reload();
+    return () => {
+      readVersion.current += 1;
+    };
+  }, [viewer]);
 
   async function syncRepositories() {
+    if (!viewer.canManageRepositories || syncingRef.current || !status) return;
+    syncingRef.current = true;
+    const generation = readVersion.current;
+    const current = () => alive.current && generation === readVersion.current;
     setSyncing(true);
     setError(null);
     setNotice(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!current()) return;
       const result = await syncGithubInstallations();
+      if (!current()) return;
+      const auth = await requireWorkspaceViewer(viewer);
+      if (!current()) return;
       notifySetupUpdated();
-      setStatus(await fetchSetupStatus());
-      setNotice(`Synced ${result.synced_repos} ${result.synced_repos === 1 ? "repository" : "repositories"} from GitHub.`);
+      setStatus(auth.onboarding);
+      setNotice(`Synced ${result.synced_repos} ${result.synced_repos === 1 ? "repository" : "repositories"} from GitHub. Choose new repositories to activate in Guided Setup.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sync GitHub repositories.");
+      if (current()) setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to sync GitHub repositories." : err instanceof Error ? err.message : "Could not sync GitHub repositories.");
     } finally {
-      setSyncing(false);
+      if (alive.current) setSyncing(false);
+      syncingRef.current = false;
     }
   }
 
   async function saveGithub(e: React.FormEvent) {
     e.preventDefault();
+    if (!viewer.canManageRepositories) return;
     setNotice(null);
     setError(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const updated = await updateGithubSettings({
         github_app_id: appId || null,
         github_app_slug: appSlug || null,
         github_private_key_pem: pem || null,
         github_webhook_secret: webhookSecret || null,
       });
+      if (!alive.current || updated.tenant_id !== viewer.tenantId) return;
       setWs(updated);
       setPem("");
       setWebhookSecret("");
       notifySetupUpdated();
       setNotice("GitHub App settings encrypted and saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update GitHub settings");
+      setError(repositoryManagementRequired(err) ? "Ask a workspace owner or admin to change GitHub settings." : err instanceof Error ? err.message : "Could not update GitHub settings");
     }
   }
 
@@ -124,6 +160,8 @@ function WorkspaceSettingsContent() {
     setNotice(null);
     setError(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const updated = await updateLlmSettings({
         llm_mode: llmMode,
         default_model: defaultModel,
@@ -132,6 +170,7 @@ function WorkspaceSettingsContent() {
         anthropic_api_key: anthropicKey || null,
         openrouter_api_key: openrouterKey || null,
       });
+      if (!alive.current || updated.tenant_id !== viewer.tenantId) return;
       setWs(updated);
       setOpenaiKey("");
       setAnthropicKey("");
@@ -148,10 +187,13 @@ function WorkspaceSettingsContent() {
     setNotice(null);
     setError(null);
     try {
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const updated = await updateRuntimeSettings({
         sandbox_driver: driver,
         max_concurrency: concurrency,
       });
+      if (!alive.current || updated.tenant_id !== viewer.tenantId) return;
       setWs(updated);
       setNotice("Sandbox runtime settings saved.");
     } catch (err) {
@@ -163,11 +205,14 @@ function WorkspaceSettingsContent() {
     setLlmTest(null);
     try {
       const prefix = defaultModel.split("/")[0];
+      await requireWorkspaceViewer(viewer);
+      if (!alive.current) return;
       const res = await testLlmSettings({
         provider: prefix === "anthropic" || prefix === "openrouter" ? prefix : "openai",
         model: defaultModel,
       });
-      setLlmTest(res);
+      await requireWorkspaceViewer(viewer);
+      if (alive.current) setLlmTest(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Test failed");
     }
@@ -176,7 +221,7 @@ function WorkspaceSettingsContent() {
   const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
 
   const installations = status?.github_installations ?? [];
-  const installUrl = status && githubInstallUrl(status, Boolean(selfHosted));
+  const installUrl = viewer.canManageRepositories && status && githubInstallUrl(status, Boolean(selfHosted));
 
   const TABS: Array<{ id: TabId; label: string }> = [
     { id: "account", label: "Account & Workspace" },
@@ -270,10 +315,15 @@ function WorkspaceSettingsContent() {
                   ))}
                 </ul>
               ) : <p className="text-sm text-muted">No GitHub installations connected.</p>}
-              <p className="text-sm text-muted">Connected repositories · {status.connected_repo_count ?? status.repos_total}</p>
+              <p className="text-sm text-muted">
+                {status.repos_total} discovered · {status.repos_activated} activated. Syncing inventories does not activate bots.
+              </p>
+              {viewer.canManageRepositories
+                ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
+                : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}
               <div className="flex flex-wrap items-center gap-4 text-sm">
                 {installUrl && <a href={installUrl} className="rounded-md bg-contrast px-4 py-2 text-contrast-fg">Install GitHub App</a>}
-                {installations.length > 0 && (
+                {viewer.canManageRepositories && installations.length > 0 && (
                   <>
                     <button type="button" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} className="rounded-md border border-line-strong px-4 py-2 disabled:opacity-60">
                       {syncing ? "Syncing repositories…" : "Sync repositories"}
@@ -282,12 +332,12 @@ function WorkspaceSettingsContent() {
                   </>
                 )}
               </div>
-              {!installUrl && !selfHosted && <p className="text-sm text-muted">Contact your administrator to configure the Cloud GitHub App.</p>}
+              {viewer.canManageRepositories && !installUrl && !selfHosted && <p className="text-sm text-muted">Contact your administrator to configure the Cloud GitHub App.</p>}
             </>
           ) : <p className="text-sm text-muted">{error ? "Installation status unavailable." : "Loading GitHub installations…"}</p>}
         </section>
       )}
-      {tab === "github" && selfHosted && (
+      {tab === "github" && selfHosted && viewer.canManageRepositories && (
         <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="font-semibold text-base">GitHub App &amp; Webhook Health</h2>
@@ -509,9 +559,12 @@ function WorkspaceSettingsContent() {
 
 
 export default function WorkspaceSettingsPage() {
+  const { session } = useAuth();
+  const viewer = workspaceViewer(session);
+  if (!viewer) return <p role="status">Waiting for a workspace session…</p>;
   return (
     <Suspense fallback={<div className="text-sm font-mono text-muted">Loading settings...</div>}>
-      <WorkspaceSettingsContent />
+      <WorkspaceSettingsContent key={viewer.key} initialViewer={viewer} />
     </Suspense>
   );
 }

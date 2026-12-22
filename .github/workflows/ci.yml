@@ -20,11 +20,17 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Return path checks
-        run: node --experimental-strip-types --test tests/return-path.test.mjs
+      - name: Sign-in navigation checks
+        run: node --experimental-strip-types --test tests/return-path.test.mjs tests/server-workspace-session.test.mjs
       - name: Typecheck
         run: pnpm exec tsc --noEmit
       - name: Production build
         run: pnpm build
+      - name: Verify authenticated design reference on synthetic S0
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
+        run: node --test tests/reference-gate.test.mjs
+      - name: Verify workspace auth entry over hosted synthetic S0 HTTPS
+        if: ${{ github.event_name == 'pull_request' && github.base_ref == 's0' }}
+        run: node --test tests/server-workspace-entry.test.mjs
       - name: Verify Docker image build
         run: docker build -t repohive-platform:ci .

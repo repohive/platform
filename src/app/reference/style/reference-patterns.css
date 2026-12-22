@@ -1,0 +1,142 @@
+/* RepoHive design preview (MIT). No reset, assets, or Tailwind compilation needed. */
+@layer components {
+  .rh-button {
+    --_rh-button-bg: var(--rh-surface);
+    --_rh-button-hover-bg: var(--rh-stone);
+    --_rh-button-border: var(--rh-line-strong);
+    --_rh-button-fg: var(--rh-ink);
+    display: inline-flex;
+    min-block-size: 2.5rem;
+    max-inline-size: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid var(--rh-button-border, var(--_rh-button-border));
+    border-radius: var(--rh-button-radius, 0.375rem);
+    padding: 0.5rem 0.875rem;
+    background-color: var(--rh-button-bg, var(--_rh-button-bg));
+    color: var(--rh-button-fg, var(--_rh-button-fg));
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  .rh-button-primary {
+    --_rh-button-bg: var(--rh-contrast);
+    --_rh-button-hover-bg: var(--rh-contrast-hover);
+    --_rh-button-border: var(--rh-contrast);
+    --_rh-button-fg: var(--rh-contrast-fg);
+  }
+
+  .rh-button-secondary {
+    --_rh-button-bg: var(--rh-stone);
+    --_rh-button-hover-bg: var(--rh-stone-hover);
+    --_rh-button-border: var(--rh-line);
+  }
+
+  .rh-button:where(:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])) {
+    background-color: var(--rh-button-hover-bg, var(--_rh-button-hover-bg));
+  }
+
+  :is(.rh-button, .rh-input):focus-visible {
+    outline: 2px solid var(--rh-accent);
+    outline-offset: 2px;
+  }
+
+  :is(.rh-button, .rh-input):where(:disabled, [aria-disabled="true"]) {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .rh-button[aria-busy="true"] {
+    cursor: progress;
+  }
+
+  .rh-card {
+    min-inline-size: 0;
+    border: 1px solid var(--rh-card-border, var(--rh-line));
+    border-radius: var(--rh-card-radius, 0.5rem);
+    padding: var(--rh-card-padding, 1rem);
+    background-color: var(--rh-card-bg, var(--rh-surface));
+  }
+
+  .rh-field {
+    display: grid;
+    min-inline-size: 0;
+    gap: 0.375rem;
+    color: var(--rh-ink);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .rh-input {
+    box-sizing: border-box;
+    display: block;
+    min-block-size: 2.5rem;
+    min-inline-size: 0;
+    inline-size: 100%;
+    border: 1px solid var(--rh-input-border, var(--rh-line-strong));
+    border-radius: var(--rh-input-radius, 0.375rem);
+    padding: 0.5rem 0.75rem;
+    background-color: var(--rh-surface);
+    color: var(--rh-ink);
+    font: inherit;
+  }
+
+  .rh-input::placeholder {
+    color: var(--rh-muted);
+    opacity: 1;
+  }
+
+  .rh-input[aria-invalid="true"] {
+    border-color: var(--rh-input-invalid-border, var(--rh-accent));
+  }
+
+  .rh-badge {
+    display: inline-flex;
+    max-inline-size: 100%;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--rh-line);
+    border-radius: 999px;
+    padding: 0.125rem 0.5rem;
+    background-color: var(--rh-stone);
+    color: var(--rh-muted);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .rh-alert {
+    display: flex;
+    min-inline-size: 0;
+    align-items: flex-start;
+    gap: 0.75rem;
+    border: 1px solid var(--rh-alert-border, var(--rh-line));
+    border-radius: var(--rh-alert-radius, 0.5rem);
+    padding: var(--rh-alert-padding, 1rem);
+    background-color: var(--rh-alert-bg, var(--rh-stone));
+    color: var(--rh-ink);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .rh-alert-info {
+    border-color: var(--rh-alert-border, color-mix(in oklab, var(--rh-ok) 35%, transparent));
+    background-color: var(--rh-alert-bg, color-mix(in oklab, var(--rh-ok) 5%, transparent));
+  }
+
+  .rh-alert-warning {
+    border-color: var(--rh-alert-border, color-mix(in oklab, var(--rh-warn) 40%, transparent));
+    background-color: var(--rh-alert-bg, color-mix(in oklab, var(--rh-warn) 5%, transparent));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rh-button { transition: none; }
+  }
+}
