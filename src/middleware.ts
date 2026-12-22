@@ -4,10 +4,10 @@ import { referenceHeaders } from "./lib/reference-headers";
 import { referenceAccess } from "./lib/reference-access";
 import { isReferencePagePath, WORKSPACE_HOME, workspaceLoginPath } from "./lib/return-path";
 import {
+  createWorkspaceSessionResolver,
   isWorkspaceAuthEntry,
   isWorkspaceAuthRecovery,
   isWorkspaceDocumentCandidate,
-  verifyCoreWorkspaceSession,
   workspaceOriginForHost,
 } from "./lib/server-workspace-session";
 
@@ -60,11 +60,12 @@ export async function middleware(request: NextRequest) {
   const adminHost = isAdminHost(request.headers.get("host"));
   const path = request.nextUrl.pathname;
   const isReference = path === "/reference" || path.startsWith("/reference/");
+  const resolveSession = createWorkspaceSessionResolver(request.headers.get("cookie"), coreUrl);
   let response: NextResponse;
   const loginReturns = path === "/login" ? request.nextUrl.searchParams.getAll("r") : [];
   const referenceReturn = loginReturns.length === 1 && isReferencePagePath(loginReturns[0]) ? loginReturns[0] : "";
   if (!adminHost && referenceReturn) {
-    const access = await referenceAccess(request.headers, "page");
+    const access = await referenceAccess(request.headers, "page", resolveSession);
     if (access.kind === "verified") {
       return referenceRedirect(referenceReturn, access.origin);
     }
@@ -72,7 +73,7 @@ export async function middleware(request: NextRequest) {
   if (!adminHost && isReferencePagePath(path)) {
     // Emit an ordinary server redirect before rendering/streaming. The page
     // also verifies a real session before returning protected content.
-    const access = await referenceAccess(request.headers, "page");
+    const access = await referenceAccess(request.headers, "page", resolveSession);
     if (access.kind === "anonymous") {
       return referenceRedirect(workspaceLoginPath(path), access.origin);
     }
@@ -92,7 +93,7 @@ export async function middleware(request: NextRequest) {
       const verified = (!requestOrigin || requestOrigin === origin.origin) &&
         !isWorkspaceAuthRecovery(path, request.nextUrl.searchParams) &&
         isWorkspaceDocumentCandidate(request.headers) &&
-        await verifyCoreWorkspaceSession(request.headers.get("cookie"), coreUrl, "entry") === "verified";
+        await resolveSession("entry") === "verified";
       response = verified ? NextResponse.redirect(new URL(WORKSPACE_HOME, origin)) : NextResponse.next();
       response.headers.set("Cache-Control", "private, no-store");
     } else {
