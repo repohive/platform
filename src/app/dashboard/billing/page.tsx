@@ -39,7 +39,7 @@ const PLAN_CARDS: Array<{
     plan: "ENTERPRISE",
     price: "Custom",
     tagline: "For regulated orgs & custom runners",
-    highlights: ["Up to 99,999 active repos, private & public", "50+ concurrent runs", "20,000+ sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
+    highlights: ["Up to 99,999 active repos, private & public", "50 concurrent runs", "20,000 sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
   },
 ];
 

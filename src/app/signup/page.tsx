@@ -27,7 +27,7 @@ export default function SignupPage() {
       team: "Cloud Team ($99/mo)",
       enterprise: "Cloud Enterprise (custom)",
     };
-    if (plan && labels[plan]) setSelectedPlan(labels[plan]);
+    if (plan && Object.prototype.hasOwnProperty.call(labels, plan)) setSelectedPlan(labels[plan]);
   }, []);
 
   const [name, setName] = useState("");
@@ -114,7 +114,7 @@ export default function SignupPage() {
             </p>
             {selectedPlan && (
               <p className="text-xs font-mono text-muted">
-                Selected plan: <span className="text-ink">{selectedPlan}</span>. Every new workspace starts on Cloud Free; upgrade from Billing after setup.
+                You selected <span className="text-ink">{selectedPlan}</span>. New Cloud workspaces start on Cloud Free. Compare plans in Billing after setup.
               </p>
             )}
           </div>

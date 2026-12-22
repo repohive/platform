@@ -16,7 +16,7 @@ async function scenario(name, start, target, {
 } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block" });
   let member = signedIn;
-  const writes = [], starts = [], errors = [];
+  const writes = [], starts = [], errors = [], signupFields = [];
   try {
     await context.route("**/*", route => {
       const req = route.request();
@@ -25,6 +25,9 @@ async function scenario(name, start, target, {
       if (!url.pathname.startsWith("/api/")) return route.continue();
       if (req.method() === "POST") {
         writes.push(url.pathname);
+        if (url.pathname === "/api/v1/auth/signup") {
+          signupFields.push(Object.keys(req.postDataJSON()).sort());
+        }
         if (retry && writes.length === 1) {
           return route.fulfill({ status: 401, json: { detail: "Please try again" } });
         }
@@ -62,7 +65,11 @@ async function scenario(name, start, target, {
     } else {
       if (!signedIn) {
         const form = signup ? "signup" : "login";
-        if (signup) await page.locator("#signup-name").fill(identity.user.name);
+        if (signup) {
+          await page.getByText("Cloud Pro ($29/mo)", { exact: true }).waitFor();
+          await page.getByText(/New Cloud workspaces start on Cloud Free/).waitFor();
+          await page.locator("#signup-name").fill(identity.user.name);
+        }
         await page.locator("#" + form + "-email").fill(identity.user.email);
         await page.locator("#" + form + "-password").fill("synthetic-fixture");
         const submit = page.locator('form button[type="submit"]');
@@ -75,6 +82,12 @@ async function scenario(name, start, target, {
       }
       await page.waitForURL(url => url.href === origin + target);
       assert.equal(page.url(), origin + target, name);
+      if (signup && !signedIn) assert.deepEqual(signupFields, [["email", "name", "password"]]);
+      if (target === "/dashboard/billing") {
+        for (const text of ["50 concurrent runs", "20,000 sandbox mins / mo", "Up to 99,999 active repos, private & public"]) {
+          await page.getByText(text, { exact: true }).waitFor();
+        }
+      }
       const count = signedIn ? 0 : retry ? 2 : 1;
       assert.deepEqual(writes, Array(count).fill(signup ? "/api/v1/auth/signup" : "/api/v1/auth/login"));
     }
@@ -94,6 +107,7 @@ try {
   await scenario("denied operator return", "/login?r=/admin&next=/setup", "/dashboard");
   await scenario("failed password then recovery", "/login?r=/dashboard/settings", "/dashboard/settings", { retry: true });
   await scenario("new account setup", "/signup?plan=pro&r=/dashboard/repos", "/dashboard/setup", { signup: true });
+  await scenario("billing after sign-in", "/login?r=/dashboard/billing", "/dashboard/billing");
   await scenario("existing login", "/login", "/dashboard", { signedIn: true });
   await scenario("existing signup", "/signup", "/dashboard", { signedIn: true });
   await scenario("OAuth workspace", "/login?r=" + encodeURIComponent(destination), destination, { oauth: true });
