@@ -4,6 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  fetchEntitlements,
   fetchWorkspaceSettings,
   githubInstallUrl,
   isSelfHostedSetup,
@@ -14,11 +15,12 @@ import {
   updateLlmSettings,
   updateRuntimeSettings,
   type LlmTestResponse,
+  type EntitlementsResponseDTO,
   type SetupStatusDTO,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer, type WorkspaceViewer } from "@/lib/repository-capacity";
+import { repositoryCapacity, repositoryManagementRequired, repositorySelectionGuidance, requireWorkspaceViewer, workspaceViewer, type WorkspaceViewer } from "@/lib/repository-capacity";
 import { MobileNotificationsCard } from "@/components/MobileNotificationsCard";
 import { triggerHaptic } from "@/lib/mobile-bridge";
 
@@ -42,6 +44,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   const { session, logout } = useAuth();
   const [tab, setTab] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
+  const [entitlement, setEntitlement] = useState<EntitlementsResponseDTO | null>(null);
   const [ws, setWs] = useState<WorkspaceSettingsDTO | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +88,9 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         if (!alive.current || generation !== readVersion.current) return;
         if (data.tenant_id !== viewer.tenantId) throw new Error("Workspace settings scope changed.");
         setStatus(auth.onboarding);
+        const allowance = await fetchEntitlements().catch(() => null);
+        if (!alive.current || generation !== readVersion.current) return;
+        setEntitlement(allowance && allowance.tenant_id === viewer.tenantId ? allowance : null);
         setWs(data);
         setAppId(data.github_app_id ?? "");
         setAppSlug(data.github_app_slug ?? "");
@@ -318,6 +324,11 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               <p className="text-sm text-muted">
                 {status.repos_total} discovered · {status.repos_activated} activated. Syncing inventories does not activate bots.
               </p>
+              {repositoryCapacity(status, entitlement) && (
+                <p data-testid="settings-allowance-guidance" className="text-sm text-ink">
+                  {repositorySelectionGuidance(repositoryCapacity(status, entitlement)!, installations.filter(row => !row.suspended_at).map(row => row.account_login))}
+                </p>
+              )}
               {viewer.canManageRepositories
                 ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
                 : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}

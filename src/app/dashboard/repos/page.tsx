@@ -26,7 +26,8 @@ import {
 import { useEntitlements } from "@/components/FeatureGate";
 import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import {
-  readRepositoryWorkspace, repositoryFact, repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer,
+  readRepositoryWorkspace, repositoryActivationHold, repositoryFact, repositoryHoldLabel, repositoryManagementRequired,
+  repositorySelectionGuidance, requireWorkspaceViewer, workspaceViewer,
   type RepositoryWorkspace, type WorkspaceViewer,
 } from "@/lib/repository-capacity";
 import { useAuth } from "@/lib/auth";
@@ -248,6 +249,11 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="font-mono text-[11px] uppercase text-muted mb-2">Repository Allowance</div>
           <RepositoryCapacityState capacity={capacity} loading={loading} showManageLink={false} onRefresh={() => void load()} />
+          {capacity && !loading && (
+            <p data-testid="repos-allowance-guidance" className="mt-2 text-xs text-ink">
+              {repositorySelectionGuidance(capacity, snapshot?.status.github_installations.filter(row => !row.suspended_at).map(row => row.account_login))}
+            </p>
+          )}
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
           <div className="font-mono text-[11px] uppercase text-muted">Paused Repos</div>
@@ -361,6 +367,27 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   </span>
                 </div>
 
+                {!repo.enabled && snapshot && (() => {
+                  const hold = repositoryActivationHold(snapshot, repo);
+                  const label = repositoryHoldLabel(hold);
+                  if (!label) return null;
+                  return (
+                    <p role="status" className="text-xs text-accent-deep bg-accent/5 border border-accent/20 rounded px-3 py-1.5">
+                      {hold === "private_plan"
+                        ? `${label}. Your ${snapshot.capacity.plan === "FREE" ? "Free" : snapshot.capacity.plan} plan can activate public repositories only.`
+                        : hold === "limit_reached"
+                          ? `${label}. Deactivate another repository or upgrade to activate this one.`
+                          : hold === "over_limit"
+                            ? `${label}. Deactivate repositories until the workspace is within its allowance.`
+                            : `${label}. Ask an owner or admin to check the GitHub installation.`}
+                      {hold === "private_plan" && <>
+                        {" "}
+                        <Link href="/dashboard/billing" className="underline">View plans</Link>
+                      </>}
+                    </p>
+                  );
+                })()}
+
                 {repo.enabled && repo.paused && repo.paused_reason && (
                   <p className="text-xs text-accent bg-accent/5 border border-accent/20 rounded px-3 py-1.5">
                     {repo.paused_reason}
@@ -419,7 +446,8 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   className="inline-flex items-center gap-1 text-xs font-medium text-muted hover:text-ink"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  {repo.enabled ? "Re-sync .agents/" : "Choose in Guided Setup"}
+                  {repo.enabled ? "Re-sync .agents/" : snapshot && repositoryActivationHold(snapshot, repo) === "private_plan"
+                    ? "Review in Guided Setup" : "Activate in Guided Setup"}
                 </Link>}
               </div>
               {confirmDeactivate?.repoId === repo.id && (

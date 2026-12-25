@@ -7,7 +7,8 @@ import { OptionsSelect } from "@/components/OptionsSelect";
 import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import {
   privateRepositoryPlanRequired, readRepositoryWorkspace, repositoryActivationHold, repositoryFact,
-  repositoryInstallationUnavailable, repositoryLimitConflict, repositoryManagementRequired, requireWorkspaceViewer, workspaceViewer,
+  repositoryHoldLabel, repositoryInstallationUnavailable, repositoryLimitConflict, repositoryManagementRequired,
+  repositorySelectionGuidance, requireWorkspaceViewer, workspaceViewer,
   type RepositoryWorkspace, type WorkspaceViewer,
 } from "@/lib/repository-capacity";
 import {
@@ -108,6 +109,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   const repos = snapshot?.repos ?? [];
   const [settings, setSettings] = useState<WorkspaceSettingsDTO | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  const [installedRepoCount, setInstalledRepoCount] = useState<number | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   const [statusLoadFailed, setStatusLoadFailed] = useState(false);
@@ -198,8 +200,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         setError(INSTALL_ERRORS.get(installError) ?? "Could not connect the GitHub App. Please try again.");
       } else {
         const count = url.searchParams.get("repos");
-        const summary = count && /^\d+$/.test(count) ? ` Synced ${repoCountLabel(Number(count))}.` : "";
-        setBanner(`GitHub App installed.${summary} Choose which repositories to activate in Repos & Bots.`);
+        setInstalledRepoCount(count && /^\d+$/.test(count) ? Number(count) : null);
       }
       for (const key of ["github_error", "github_installed", "repos"]) url.searchParams.delete(key);
       window.history.replaceState(null, "", url);
@@ -248,6 +249,11 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
     && !inventoryUnavailable && !activationHold);
   const showInstall = viewer.canManageRepositories && status && (!selfHosted || Boolean(status.github_app_slug));
   const installations = status?.github_installations ?? [];
+  const connectedAccounts = installations.filter(row => !row.suspended_at).map(row => row.account_login);
+  const allowanceGuidance = capacity ? repositorySelectionGuidance(capacity, connectedAccounts) : null;
+  const installBanner = installedRepoCount === undefined ? null
+    : `GitHub App installed.${installedRepoCount === null ? "" : ` Synced ${repoCountLabel(installedRepoCount)}.`}${allowanceGuidance ? ` ${allowanceGuidance}` : ""} Choose which repositories to activate in Repos & Bots.`;
+  const shownBanner = banner ?? installBanner;
   const installUrl = status && githubInstallUrl(status, Boolean(selfHosted));
   const defaultPublicUrl = status?.api_public_url?.trim() || (typeof window !== "undefined" ? window.location.origin : "");
   const manifestPublicUrl = publicUrl ?? defaultPublicUrl;
@@ -509,7 +515,12 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         <CheckCircle2 className="h-7 w-7 text-ok" aria-hidden="true" />
         <h1 className="font-display text-4xl">Workspace connected</h1>
         <p className="text-sm text-muted">GitHub is connected and your LLM key is configured. Activated repositories · {status.repos_activated}</p>
-        {banner && <p role="status" className="text-sm text-ok">{banner}</p>}
+        {shownBanner && <p role="status" className="text-sm text-ok">
+          {shownBanner}{" "}
+          {installedRepoCount !== undefined && !banner && (
+            <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
+          )}
+        </p>}
         {error && <p role="alert" className="text-sm text-accent-deep">{error}</p>}
         {activationOutcome}
         <div className="flex flex-wrap items-center gap-4">
@@ -561,9 +572,15 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         })}
       </div>
 
-      {banner && (
+      {shownBanner && (
         <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          {banner}
+          {shownBanner}
+          {installedRepoCount !== undefined && !banner && (
+            <>
+              {" "}
+              <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
+            </>
+          )}
         </div>
       )}
       {error && (
@@ -898,6 +915,17 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
       {step === "repos" && !preview && (
         <fieldset disabled={previewing || deploying} className="rounded-xl border border-line bg-surface p-4 sm:p-8 space-y-6">
           <p className="text-sm text-muted">GitHub access lets RepoHive discover repositories. Choose one to configure and activate. Discovery does not activate bots.</p>
+          {allowanceGuidance && (
+            <p role="status" data-testid="setup-allowance-guidance" className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-ink">
+              {allowanceGuidance}
+              {capacity?.cloud && capacity.plan === "FREE" && repos.some(repo => repo.is_private) && (
+                <>
+                  {" "}Private repositories need a paid plan.{" "}
+                  <Link href="/dashboard/billing" className="text-accent-deep underline">View plans</Link>
+                </>
+              )}
+            </p>
+          )}
           {!viewer.canManageRepositories && <p role="status" className="text-sm text-muted">Repository activation requires a workspace owner or admin in an active workspace.</p>}
           <RepositoryCapacityState capacity={capacity} loading={connectionLoading}
             onRefresh={() => void refreshConnection()} />
@@ -919,8 +947,10 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 <option value="">Choose a repository</option>
                 {orderedRepos.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.full_name} · {!r.enabled ? "Not activated" : !liveInstallations.has(r.installation_id)
+                    {r.full_name} · {r.is_private ? "private" : "public"} · {!r.enabled ? "Not activated" : !liveInstallations.has(r.installation_id)
                       ? "Activated · GitHub access unavailable" : r.paused ? "Paused" : "Activated"}
+                    {!r.enabled && snapshot && repositoryHoldLabel(repositoryActivationHold(snapshot, r))
+                      ? ` · ${repositoryHoldLabel(repositoryActivationHold(snapshot, r))}` : ""}
                   </option>
                 ))}
               </OptionsSelect>

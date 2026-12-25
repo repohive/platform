@@ -2,6 +2,7 @@ import {
   ApiError, authMe, fetchEntitlements, fetchRepos,
   type AuthResponseDTO, type EntitlementsResponseDTO, type Repository, type SetupStatusDTO,
 } from "@/lib/api";
+export { planDisplayName, repositoryHoldLabel, repositorySelectionGuidance } from "@/lib/repository-allowance";
 
 export interface RepositoryCapacity {
   active: number;
