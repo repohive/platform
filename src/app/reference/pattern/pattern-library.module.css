@@ -1,0 +1,45 @@
+.library {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .library { grid-template-columns: 14rem minmax(0, 1fr); }
+  .sidebar { position: sticky; top: 1rem; }
+}
+.sidebar { display: flex; flex-direction: column; min-width: 0; }
+.navItems { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 767px) {
+  .sidebar { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; }
+  .navItems { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+}
+.navItem { min-height: 2.5rem; text-decoration: none; }
+.groupLabel { letter-spacing: 0.08em; text-transform: uppercase; }
+.content { min-width: 0; }
+.code { overflow: auto; line-height: 1.6; white-space: pre; }
+.clip { overflow: hidden; min-width: 0; }
+.ruleGrid {
+  display: grid;
+  gap: 1px;
+  background: var(--rh-line);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.grow { flex: 1 1 16rem; max-width: 28rem; }
+.narrow { flex: 0 1 14rem; }
+.swatchGrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); }
+.swatchPair { display: grid; grid-template-columns: 1fr 1fr; }
+.swatchSingle { display: grid; grid-template-columns: 1fr; }
+.swatch { min-height: 6.5rem; }
+.exampleGrid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.label { width: 6rem; }
+.specimen { width: 4rem; }
+.sample { flex: 1 1 12rem; }
+.spacingLabel { width: 13rem; flex-shrink: 0; }
+.bar { display: block; height: 0.75rem; background: var(--rh-accent); border-radius: 2px; }
+.fontBig { font-size: 2rem; line-height: 1.2; }
+.tall { height: 6rem; }
+.taller { height: 7rem; }
+.scroll { max-height: 4rem; }
+.wrapBox { max-width: 12rem; }
+.truncateBox { max-width: 16rem; }

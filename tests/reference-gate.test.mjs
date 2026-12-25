@@ -165,7 +165,7 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     const { origin } = enabled;
     const js = mount + "assets/pilot.js";
 
-    for (const entry of ["/reference/uic", "/reference/style", "/reference/pattern"]) {
+    for (const entry of ["/reference", "/reference/uic", "/reference/style", "/reference/pattern"]) {
       const anonymous = await followNoRedirect(origin + entry);
       referenceRedirect(anonymous, origin, "/login", [["r", entry]]);
       // Next may return its same-origin redirect target as a short plain-text body.
@@ -211,14 +211,30 @@ test("exact protected Platform reference entry and private bundle", { timeout: 6
     assert.equal(uic.status, 200);
     privateResponse(uic);
     assert.match(await uic.text(), /<iframe\b[^>]*\bsrc="\/reference\/uic\/book\/index\.html"/u);
+    const hub = await followNoRedirect(origin + "/reference", valid);
+    assert.equal(hub.status, 200);
+    privateResponse(hub);
+    const hubHtml = await hub.text();
+    assert.match(hubHtml, /<h1[^>]*>References<\/h1>/u);
+    assert.match(hubHtml, /href="\/reference\/uic"/u);
+    assert.match(hubHtml, /href="\/reference\/pattern"/u);
     const style = await followNoRedirect(origin + "/reference/style", valid);
-    assert.equal(style.status, 200);
+    assert.equal(style.status, 307);
     privateResponse(style);
-    assert.match(await style.text(), /class="rh-button rh-button-primary"/u);
+    assert.equal(new URL(style.headers.get("location"), origin).href, origin + "/reference/pattern?tab=colors");
+    await style.body?.cancel();
+    const colors = await followNoRedirect(origin + "/reference/pattern?tab=colors", valid);
+    assert.equal(colors.status, 200);
+    privateResponse(colors);
+    const colorsHtml = await colors.text();
+    assert.match(colorsHtml, /Color Scheme/u);
+    assert.match(colorsHtml, /aria-label="Pattern library"/u);
     const pattern = await followNoRedirect(origin + "/reference/pattern", valid);
     assert.equal(pattern.status, 200);
     privateResponse(pattern);
-    assert.match(await pattern.text(), /<h1[^>]*>Patterns<\/h1>/u);
+    const patternHtml = await pattern.text();
+    assert.match(patternHtml, /<h1[^>]*>Pattern<\/h1>/u);
+    assert.match(patternHtml, /CSS classes/u);
     const returnToPattern = await followNoRedirect(origin + "/login?r=%2Freference%2Fpattern", valid);
     referenceRedirect(returnToPattern, origin, "/reference/pattern");
     await returnToPattern.body?.cancel();

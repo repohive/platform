@@ -101,10 +101,15 @@ Set `REPOHIVE_REFERENCE_ORIGIN` to the exact Platform HTTPS origin. A numeric
 HTTP loopback origin is accepted for isolated tests. The reference is disabled
 without this setting. Only the following pages are accepted as login returns.
 
-- `/reference/uic` embeds the private Storybook.
-- `/reference/style` shows live HTML examples using the installed package.
-- `/reference/pattern` lists the bundled `.rh-*` selectors, declarations, states
-  and theme tokens. Search, copy and JSON download run in the current tab.
+- `/reference` is the hub page (**References**) linking to UI Components and Pattern.
+- `/reference/uic` embeds the private Storybook (Business and Generic components with autodocs).
+- `/reference/pattern` is the Pattern library: CSS classes (formatted `:root` variables and every `.rh-*` class with search, copy and JSON/CSS download), plus Design (Colors, Typography, Layout, Fonts) and Styling (Center elements, Helpers, Layouts, Text manipulation) sections selected with `?tab=`.
+- `/reference/style` redirects to `/reference/pattern?tab=colors`.
+
+The Pattern library reads `repohive-reference-catalog.json` from the private libs
+bundle, so it shows the latest `repohive/libs` main before an npm release. When no
+published catalog is present it falls back to the installed `@repohive/styles`
+and `@repohive/tokens` packages.
 
 Middleware and each page verify a Core session cookie. Bearer-only and fallback
 sessions cannot open the reference. Every Storybook file request rechecks the

@@ -1,12 +1,13 @@
 // A return target is a browser-observed workspace path, not an arbitrary URL.
 // Validate the decoded path segments but preserve the original query bytes.
 export const WORKSPACE_HOME = "/dashboard";
+export const REFERENCE_HUB_PATH = "/reference";
 export const REFERENCE_UI_PATH = "/reference/uic";
 export const REFERENCE_STYLE_PATH = "/reference/style";
 export const REFERENCE_PATTERN_PATH = "/reference/pattern";
 
 export function isReferencePagePath(path: string): boolean {
-  return path === REFERENCE_UI_PATH || path === REFERENCE_STYLE_PATH || path === REFERENCE_PATTERN_PATH;
+  return path === REFERENCE_HUB_PATH || path === REFERENCE_UI_PATH || path === REFERENCE_STYLE_PATH || path === REFERENCE_PATTERN_PATH;
 }
 
 export function workspaceReturnPath(target: string | null | undefined): string {
