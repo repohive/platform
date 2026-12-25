@@ -44,7 +44,7 @@ export function ReferenceFrame({ active, title, children }: {
           </div>
         </div>
       </header>
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-7xl space-y-5 px-2 py-4 sm:px-6 sm:py-6">
         <div className="space-y-1.5">
           <p className="font-mono text-xs uppercase tracking-wide text-muted">Design reference</p>
           <h1 className="font-display text-4xl tracking-tight">{title}</h1>
