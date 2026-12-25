@@ -529,6 +529,13 @@ export async function startCheckout(
   );
 }
 
+export async function openBillingPortal(): Promise<components["schemas"]["BillingCheckout"]> {
+  return requestJson<components["schemas"]["BillingCheckout"]>(
+    "/api/v1/billing/portal",
+    { method: "POST" }
+  );
+}
+
 export async function saveProviderKey(
   provider: string,
   key: string

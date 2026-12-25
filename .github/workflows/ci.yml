@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Sign-in navigation checks
-        run: node --experimental-strip-types --test tests/return-path.test.mjs tests/server-workspace-session.test.mjs tests/repository-allowance.test.mjs
+        run: node --experimental-strip-types --test tests/return-path.test.mjs tests/server-workspace-session.test.mjs tests/repository-allowance.test.mjs tests/billing-plan.test.mjs
       - name: Typecheck
         run: pnpm exec tsc --noEmit
       - name: Production build

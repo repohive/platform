@@ -4,7 +4,6 @@ import { useToastState } from "@/components/ToastScope";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileDiff, ShieldCheck, XCircle } from "lucide-react";
 import { decideApproval, fetchApprovals, type ApprovalItemDTO } from "@/lib/api";
-import { FeatureGate } from "@/components/FeatureGate";
 import { triggerHaptic } from "@/lib/mobile-bridge";
 import { Button } from "@repohive/ui-components";
 
@@ -77,11 +76,7 @@ export default function ApprovalsPage() {
         </span>
       </div>
 
-      <FeatureGate
-        feature="ops.approval_gates"
-        title="Human Approval Gates Before GitHub Writes"
-        description="Require explicit engineer sign-off on verified diffs and sandbox test results before fix, build, or rebase agents push commits or merge pull requests."
-      >
+      {/* Approving or rejecting a held run is never paywalled, so no run can get stuck. */}
         {loading ? (
           <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
             Loading approval queue...
@@ -179,7 +174,6 @@ export default function ApprovalsPage() {
             ))}
           </div>
         )}
-      </FeatureGate>
     </div>
   );
 }

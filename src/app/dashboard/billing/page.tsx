@@ -1,7 +1,7 @@
 "use client";
 import { useToastState } from "@/components/ToastScope";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   FlaskConical,
@@ -9,7 +9,14 @@ import {
   Sparkles,
   Wrench,
 } from "lucide-react";
-import { type PlanTier } from "@/lib/api";
+import { openBillingPortal, startCheckout, type PlanTier } from "@/lib/api";
+import {
+  PLAN_HINT_LABELS,
+  billingErrorMessage,
+  billingRedirectOutcome,
+  parsePlanHint,
+  type PlanHint,
+} from "@/lib/billing-plan";
 import { PlanBadge, useEntitlements } from "@/components/FeatureGate";
 import { Button } from "@repohive/ui-components";
 
@@ -35,13 +42,13 @@ const PLAN_CARDS: Array<{
     plan: "TEAM",
     price: "$99/mo",
     tagline: "For engineering teams needing governance",
-    highlights: ["Up to 9,999 active repos, private & public", "10 concurrent runs", "3,000 sandbox mins / mo", "All 7 bots, including Plan & Build", "Team governance: Human Approval Gates, Kill Switch & RBAC", "90-day Audit Trail + Beta Program", "Bring your own LLM key"],
+    highlights: ["Up to 9,999 active repos, private & public", "10 concurrent runs", "3,000 sandbox mins / mo", "All 7 bots, including Plan & Build", "Team governance: Human Approval Gates & Kill Switch", "90-day Audit Trail + Beta Program", "Bring your own LLM key"],
   },
   {
     plan: "ENTERPRISE",
     price: "Custom",
     tagline: "For regulated orgs & custom runners",
-    highlights: ["Up to 99,999 active repos, private & public", "50 concurrent runs", "20,000 sandbox mins / mo", "All 7 bots", "SAML SSO & SCIM", "Custom ECS / self-hosted runners", "365-day SIEM / CSV Audit Export", "Dedicated support & SLA", "Bring your own LLM key"],
+    highlights: ["Up to 99,999 active repos, private & public", "50 concurrent runs", "20,000 sandbox mins / mo", "All 7 bots", "Custom ECS / self-hosted runners (beta)", "365-day SIEM / CSV Audit Export", "Bring your own LLM key"],
   },
 ];
 
@@ -51,6 +58,53 @@ export default function BillingBetaPage() {
   const [busyBeta, setBusyBeta] = useState<string | null>(null);
   const [, setNotice] = useToastState("success");
   const [, setError] = useToastState("danger");
+  const [requestedPlan, setRequestedPlan] = useState<PlanHint | null>(null);
+  const [checkoutResult, setCheckoutResult] = useState<string | null>(null);
+  const [billingBusy, setBillingBusy] = useState<PlanTier | "PORTAL" | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setRequestedPlan(parsePlanHint(params.get("plan")));
+    const checkout = params.get("checkout");
+    if (checkout === "success") setCheckoutResult("success");
+    else if (checkout === "cancel" || checkout === "cancelled") setCheckoutResult("cancel");
+  }, []);
+
+  function finishBilling(result: { url: string | null; self_hosted: boolean }, action: "checkout" | "portal") {
+    const outcome = billingRedirectOutcome(result, action);
+    if (outcome.kind === "redirect") {
+      window.location.assign(outcome.url);
+      return;
+    }
+    if (outcome.kind === "notice") setNotice(outcome.message);
+    else setError(outcome.message);
+  }
+
+  async function handleCheckout(plan: "PRO" | "TEAM") {
+    setBillingBusy(plan);
+    setNotice(null);
+    setError(null);
+    try {
+      finishBilling(await startCheckout(plan), "checkout");
+    } catch (err) {
+      setError(billingErrorMessage(err, "checkout"));
+    } finally {
+      setBillingBusy(null);
+    }
+  }
+
+  async function handlePortal() {
+    setBillingBusy("PORTAL");
+    setNotice(null);
+    setError(null);
+    try {
+      finishBilling(await openBillingPortal(), "portal");
+    } catch (err) {
+      setError(billingErrorMessage(err, "portal"));
+    } finally {
+      setBillingBusy(null);
+    }
+  }
 
   async function handleDevPlanSwitch(plan: PlanTier) {
     setBusyPlan(plan);
@@ -83,6 +137,8 @@ export default function BillingBetaPage() {
   const currentPlan = entitlements?.plan ?? "FREE";
   const features = entitlements?.feature_list ?? [];
   const betaFeatures = features.filter((f) => f.stage === "beta_opt_in");
+  const selfHosted = entitlements?.self_hosted ?? false;
+  const planRank: Record<PlanTier, number> = { FREE: 0, PRO: 1, TEAM: 2, ENTERPRISE: 3 };
 
   return (
     <div className="space-y-7">
@@ -103,6 +159,45 @@ export default function BillingBetaPage() {
           <PlanBadge plan={currentPlan} />
         </div>
       </div>
+
+      {checkoutResult === "success" && (
+        <div role="status" className="rounded-xl border border-ok/30 bg-ok/10 p-4 text-sm text-ink">
+          Payment received. Stripe confirms the subscription by webhook, so your new plan appears here within a minute. Refresh if it has not updated yet.
+        </div>
+      )}
+
+      {selfHosted && !loading && (
+        <div role="status" className="rounded-xl border border-line bg-surface p-4 text-sm text-ink" data-testid="billing-self-hosted">
+          This is a self-hosted RepoHive installation (MIT). Stripe billing is disabled, Cloud plan limits do not apply, and every shipped feature is available.
+        </div>
+      )}
+
+      {requestedPlan && !selfHosted && (
+        <div className="rounded-xl border border-ink bg-surface p-4 flex flex-wrap items-center justify-between gap-4" data-testid="billing-requested-plan">
+          <div>
+            <div className="text-xs font-mono uppercase tracking-wider text-muted">Selected from pricing</div>
+            <p className="text-sm text-ink mt-0.5">
+              You chose <span className="font-semibold">{PLAN_HINT_LABELS[requestedPlan]}</span>.
+              {planRank[currentPlan] >= planRank[requestedPlan]
+                ? " Your workspace already includes this plan."
+                : requestedPlan === "ENTERPRISE"
+                  ? " Enterprise is arranged with the RepoHive team."
+                  : " New workspaces start on Cloud Free; upgrade below with Stripe Checkout."}
+            </p>
+          </div>
+          {(requestedPlan === "PRO" || requestedPlan === "TEAM") && planRank[currentPlan] < planRank[requestedPlan] && (
+            <Button
+              variant="primary"
+              type="button"
+              data-testid={`requested-upgrade-${requestedPlan}`}
+              disabled={billingBusy !== null || loading}
+              onClick={() => handleCheckout(requestedPlan)}
+            >
+              {billingBusy === requestedPlan ? "Opening Stripe..." : `Upgrade to ${requestedPlan}`}
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Dev / Local Plan Switcher Bar */}
       {entitlements?.dev_plan_switch_enabled && (
@@ -143,13 +238,17 @@ export default function BillingBetaPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {PLAN_CARDS.map((card) => {
           const isCurrent = currentPlan === card.plan;
+          const isRequested = !isCurrent && requestedPlan === card.plan;
           return (
             <div
               key={card.plan}
+              data-requested={isRequested ? "true" : undefined}
               className={`rounded-xl border p-5 flex flex-col justify-between gap-4 ${
                 isCurrent
                   ? "border-ink bg-surface ring-1 ring-ink"
-                  : "border-line bg-surface"
+                  : isRequested
+                    ? "border-accent bg-surface ring-2 ring-accent"
+                    : "border-line bg-surface"
               }`}
             >
               <div>
@@ -157,6 +256,9 @@ export default function BillingBetaPage() {
                   <PlanBadge plan={card.plan} />
                   {isCurrent && (
                     <span className="font-mono text-[10px] uppercase text-ok">Active</span>
+                  )}
+                  {isRequested && (
+                    <span className="font-mono text-[10px] uppercase text-accent">Selected</span>
                   )}
                 </div>
                 <div className="font-display text-3xl text-ink mt-3">{card.price}</div>
@@ -170,16 +272,48 @@ export default function BillingBetaPage() {
                   ))}
                 </ul>
               </div>
-              {entitlements?.dev_plan_switch_enabled && !isCurrent && (
-                <Button
-                  size="sm"
-                  className="w-full"
-                  type="button"
-                  onClick={() => handleDevPlanSwitch(card.plan)}
-                >
-                  Preview {card.plan}
-                </Button>
-              )}
+              <div className="space-y-2">
+                {!selfHosted && !loading && (card.plan === "PRO" || card.plan === "TEAM") && planRank[card.plan] > planRank[currentPlan] && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="w-full"
+                    type="button"
+                    data-testid={`checkout-${card.plan}`}
+                    disabled={billingBusy !== null}
+                    onClick={() => handleCheckout(card.plan as "PRO" | "TEAM")}
+                  >
+                    {billingBusy === card.plan ? "Opening Stripe..." : `Upgrade to ${card.plan}`}
+                  </Button>
+                )}
+                {!selfHosted && !loading && isCurrent && currentPlan !== "FREE" && (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    type="button"
+                    data-testid="billing-portal"
+                    disabled={billingBusy !== null}
+                    onClick={handlePortal}
+                  >
+                    {billingBusy === "PORTAL" ? "Opening Stripe..." : "Manage subscription"}
+                  </Button>
+                )}
+                {!selfHosted && card.plan === "ENTERPRISE" && !isCurrent && (
+                  <a href="https://repohive.stashdev.com/contact" className="rh-button rh-button-sm w-full">
+                    Contact for Enterprise
+                  </a>
+                )}
+                {entitlements?.dev_plan_switch_enabled && !isCurrent && (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    type="button"
+                    onClick={() => handleDevPlanSwitch(card.plan)}
+                  >
+                    Preview {card.plan}
+                  </Button>
+                )}
+              </div>
             </div>
           );
         })}

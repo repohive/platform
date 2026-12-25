@@ -8,6 +8,7 @@ import { PublicHeader } from "@/components/PublicHeader";
 import { authSignup, getGithubOAuthStartUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME, beginWorkspaceAuthAction } from "@/lib/return-path";
+import { PLAN_HINT_LABELS, parsePlanHint, postSignupDestination, type PlanHint } from "@/lib/billing-plan";
 import { Button, useToast } from "@repohive/ui-components";
 import { ToastScope } from "@/components/ToastScope";
 
@@ -16,20 +17,19 @@ function SignupForm() {
   const { acceptSession, session, loading: checkingSession } = useAuth();
   const submitting = useRef(false);
 
-  useEffect(() => {
-    if (!checkingSession && session && !submitting.current) router.replace(WORKSPACE_HOME);
-  }, [checkingSession, session, router]);
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const [planHint, setPlanHint] = useState<PlanHint | null>(null);
+  const selectedPlan = planHint ? PLAN_HINT_LABELS[planHint] : null;
+  const [planHintRead, setPlanHintRead] = useState(false);
+  const destination = postSignupDestination(planHint);
 
   useEffect(() => {
-    const plan = new URLSearchParams(window.location.search).get("plan")?.toLowerCase();
-    const labels: Record<string, string> = {
-      free: "Cloud Free ($0, BYOK)",
-      pro: "Cloud Pro ($29/mo)",
-      team: "Cloud Team ($99/mo)",
-      enterprise: "Cloud Enterprise (custom)",
-    };
-    if (plan && Object.prototype.hasOwnProperty.call(labels, plan)) setSelectedPlan(labels[plan]);
+    // Wait until ?plan= is read so an existing session keeps the chosen plan.
+    if (planHintRead && !checkingSession && session && !submitting.current) router.replace(destination);
+  }, [planHintRead, checkingSession, session, router, destination]);
+
+  useEffect(() => {
+    setPlanHint(parsePlanHint(new URLSearchParams(window.location.search).get("plan")));
+    setPlanHintRead(true);
   }, []);
 
   const [name, setName] = useState("");
@@ -64,7 +64,7 @@ function SignupForm() {
         submitting.current = false;
         return;
       }
-      router.replace("/dashboard/setup");
+      router.replace(destination);
     } catch (err) {
       submitting.current = false;
       setError(err instanceof Error ? err.message : "Could not create workspace");
@@ -79,7 +79,7 @@ function SignupForm() {
     setOauthNotice(null);
     let leaving = false;
     try {
-      const url = getGithubOAuthStartUrl("/dashboard/setup");
+      const url = getGithubOAuthStartUrl(destination);
       let res: Response | undefined;
       try {
         res = await fetch(url, { redirect: "manual", credentials: "include" });
@@ -118,7 +118,7 @@ function SignupForm() {
             </p>
             {selectedPlan && (
               <p className="text-xs font-mono text-muted">
-                You selected <span className="text-ink">{selectedPlan}</span>. New Cloud workspaces start on Cloud Free. Compare plans in Billing after setup.
+                You selected <span className="text-ink">{selectedPlan}</span>. New Cloud workspaces start on Cloud Free. {planHint === "PRO" || planHint === "TEAM" ? "After sign-up, Billing opens with this plan selected so you can upgrade with Stripe." : "Compare plans in Billing after setup."}
               </p>
             )}
           </div>
