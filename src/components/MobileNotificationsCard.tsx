@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, useToast } from "@repohive/ui-components";
 import { Bell, BellRing, Smartphone, Trash2 } from "lucide-react";
 import {
   deleteMobilePushToken,
@@ -21,8 +22,16 @@ export function MobileNotificationsCard() {
   const [list, setList] = useState<MobilePushTokenListDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [statusTone, setStatusTone] = useState<"ok" | "warn" | "error">("ok");
+  const toast = useToast();
+  // Transient device feedback is announced as floating toasts.
+  const toneRef = useRef<"ok" | "warn" | "error">("ok");
+  const setStatusTone = (tone: "ok" | "warn" | "error") => { toneRef.current = tone; };
+  const setStatusMsg = (message: string | null) => {
+    if (!message) return;
+    if (toneRef.current === "ok") toast.success(message);
+    else if (toneRef.current === "warn") toast.warning(message);
+    else toast.danger(message);
+  };
 
   const load = useCallback(async () => {
     try {
@@ -133,39 +142,24 @@ export function MobileNotificationsCard() {
         </span>
       </div>
 
-      {statusMsg && (
-        <div
-          role="status"
-          className={`rounded-lg border px-3.5 py-2.5 text-sm ${
-            statusTone === "ok"
-              ? "border-ok/30 bg-ok/10 text-ok"
-              : statusTone === "warn"
-                ? "border-amber-600/30 bg-amber-500/10 text-amber-900"
-                : "border-accent/40 bg-accent/10 text-accent-deep"
-          }`}
-        >
-          {statusMsg}
-        </div>
-      )}
 
       {inMobileApp ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          <Button
+            variant="primary"
             type="button"
             disabled={busy}
             onClick={handleEnablePush}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover disabled:opacity-60 transition-colors"
           >
             <Bell className="h-4 w-4" />
             {busy ? "Requesting permission..." : "Enable Push Notifications"}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             onClick={handleLocalTest}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md border border-line-strong bg-paper text-ink text-sm font-medium hover:bg-stone transition-colors"
-          >
+>
             Send Test Notification
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="flex items-start gap-2.5 rounded-lg border border-line bg-paper px-4 py-3 text-sm text-muted">
@@ -201,14 +195,13 @@ export function MobileNotificationsCard() {
                     {dev.token_preview}
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => void handleRemove(dev.id)}
                   aria-label="Remove device"
-                  className="p-1.5 rounded text-muted hover:text-accent hover:bg-surface transition-colors"
-                >
+>
                   <Trash2 className="h-4 w-4" />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

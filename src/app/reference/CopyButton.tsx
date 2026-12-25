@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@repohive/ui-components";
 
-export function CopyButton({ text, label = "Copy", className = "rh-button" }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = "Copy", className }: { text: string; label?: string; className?: string }) {
   const [feedback, setFeedback] = useState("");
   async function copy() {
     try {
@@ -14,9 +15,9 @@ export function CopyButton({ text, label = "Copy", className = "rh-button" }: { 
     window.setTimeout(() => setFeedback(""), 1500);
   }
   return (
-    <button type="button" className={className} onClick={copy} aria-label={label + " " + text}>
+    <Button className={className} type="button" onClick={copy} aria-label={label + " " + text}>
       {feedback || label}
-    </button>
+    </Button>
   );
 }
 
@@ -30,5 +31,5 @@ export function DownloadJsonButton({ data, filename, label = "Download JSON" }: 
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return <button type="button" className="rh-button rh-button-primary" onClick={download}>{label}</button>;
+  return <Button variant="primary" type="button" onClick={download}>{label}</Button>;
 }

@@ -28,6 +28,7 @@ import {
   type ResolvedFeatureDTO,
 } from "@/lib/api";
 import { triggerHaptic } from "@/lib/mobile-bridge";
+import { Button } from "@repohive/ui-components";
 
 interface EntitlementsContextValue {
   entitlements: EntitlementsResponseDTO | null;
@@ -197,7 +198,9 @@ export function FeatureGate({
               </p>
             </div>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             type="button"
             disabled={busy}
             onClick={async () => {
@@ -208,11 +211,10 @@ export function FeatureGate({
                 setBusy(false);
               }
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-ok text-white text-xs font-medium hover:bg-ok-hover disabled:opacity-50 transition-colors"
           >
             <Sparkles className="h-3.5 w-3.5" />
             {busy ? "Enabling..." : "Join Beta"}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -249,7 +251,7 @@ export function FeatureGate({
         <div className="flex items-center gap-2 shrink-0">
           <Link
             href={feat.upgrade_url || "/dashboard/billing"}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover transition-colors"
+            className="rh-button rh-button-primary rh-gap-6"
           >
             Upgrade to {feat.required_plan}
             <ArrowUpRight className="h-4 w-4" />
@@ -278,7 +280,8 @@ export function KillSwitchBanner() {
           {killSwitch.reason || "All scheduled, webhook, and in-flight agent runs are halted."}
         </span>
       </div>
-      <button
+      <Button
+        size="sm"
         type="button"
         disabled={busy}
         onClick={async () => {
@@ -289,10 +292,9 @@ export function KillSwitchBanner() {
             setBusy(false);
           }
         }}
-        className="px-3 py-1 rounded bg-surface text-ink text-xs font-semibold hover:bg-paper disabled:opacity-50"
       >
         {busy ? "Resuming..." : "Resume Workspace"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -307,7 +309,7 @@ export function KillSwitchSidebarControl() {
     return (
       <Link
         href="/dashboard/billing"
-        className="mx-3 mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-line bg-paper text-xs text-muted hover:border-ink transition-colors"
+        className="rh-button rh-button-sm rh-justify-between mx-3 mb-2 flex"
       >
         <span className="flex items-center gap-2">
           <ShieldAlert className="h-3.5 w-3.5 text-muted" />
@@ -321,7 +323,10 @@ export function KillSwitchSidebarControl() {
   }
 
   return (
-    <button
+    <Button
+      variant="primary"
+      size="sm"
+      className="mx-3 mb-2"
       type="button"
       disabled={busy}
       onClick={async () => {
@@ -335,11 +340,6 @@ export function KillSwitchSidebarControl() {
           setBusy(false);
         }
       }}
-      className={`mx-3 mb-2 flex items-center justify-between gap-2 px-3 py-2 rounded-md border text-xs font-medium transition-colors ${
-        active
-          ? "bg-accent text-white border-accent-hover hover:bg-accent-hover"
-          : "bg-contrast text-contrast-fg border-contrast hover:bg-contrast-hover"
-      }`}
     >
       <span className="flex items-center gap-2">
         <AlertOctagon className="h-3.5 w-3.5" />
@@ -348,6 +348,6 @@ export function KillSwitchSidebarControl() {
       <span className="font-mono text-[10px] uppercase opacity-80">
         {busy ? "..." : active ? "ON" : "ARMED"}
       </span>
-    </button>
+    </Button>
   );
 }

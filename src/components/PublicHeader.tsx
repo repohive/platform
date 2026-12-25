@@ -32,7 +32,7 @@ export function PublicHeader({ adminHost = false }: { adminHost?: boolean }) {
               </Link>
               <Link
                 href="/signup"
-                className="whitespace-nowrap px-3 py-2 sm:px-3.5 rounded-md bg-contrast text-contrast-fg font-medium hover:bg-accent transition-colors"
+                className="rh-button rh-button-primary whitespace-nowrap"
               >
                 Create account
               </Link>

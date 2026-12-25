@@ -1,5 +1,5 @@
 "use client";
-import { Button } from "@repohive/ui-components";
+import { OptionsSelect, Button, useToast } from "@repohive/ui-components";
 import { useToastState } from "@/components/ToastScope";
 
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -16,7 +16,6 @@ import {
   updateGithubSettings,
   updateLlmSettings,
   updateRuntimeSettings,
-  type LlmTestResponse,
   type EntitlementsResponseDTO,
   type SetupStatusDTO,
   type WorkspaceSettingsDTO,
@@ -65,7 +64,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   const [openaiKey, setOpenaiKey] = useState("");
   const [anthropicKey, setAnthropicKey] = useState("");
   const [openrouterKey, setOpenrouterKey] = useState("");
-  const [llmTest, setLlmTest] = useState<LlmTestResponse | null>(null);
+  const toast = useToast();
 
   // Runtime
   const [driver, setDriver] = useState<"docker" | "ecs" | "e2b" | "local">("docker");
@@ -210,7 +209,6 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   }
 
   async function runLlmTest() {
-    setLlmTest(null);
     try {
       const prefix = defaultModel.split("/")[0];
       await requireWorkspaceViewer(viewer);
@@ -220,7 +218,11 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         model: defaultModel,
       });
       await requireWorkspaceViewer(viewer);
-      if (alive.current) setLlmTest(res);
+      if (alive.current) {
+        const text = "[" + res.latency_ms + "ms] " + res.message;
+        if (res.ok) toast.success(text);
+        else toast.danger(text);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Test failed");
     }
@@ -324,7 +326,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
                 : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}
               <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16 rh-text-sm">
-                {installUrl && <a href={installUrl} className="rounded-md bg-contrast px-4 py-2 text-contrast-fg">Install GitHub App</a>}
+                {installUrl && <a href={installUrl} className="rh-button rh-button-primary">Install GitHub App</a>}
                 {viewer.canManageRepositories && installations.length > 0 && (
                   <>
                     <Button variant="secondary" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} loading={syncing}>
@@ -413,11 +415,6 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               Test Connection
             </Button>
           </div>
-          {llmTest && (
-            <div role="status" className={`rounded-lg border px-4 py-2.5 text-xs ${llmTest.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-accent/40 bg-accent/10 text-accent-deep"}`}>
-              [{llmTest.latency_ms}ms] {llmTest.message}
-            </div>
-          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-llm-model" className="block text-xs font-medium">Default model</label>
@@ -495,7 +492,9 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-driver" className="block text-sm font-medium">Sandbox Driver</label>
-              <select
+              <OptionsSelect
+                optionCount={3}
+                emptyLabel="No drivers available"
                 id="s-driver"
                 value={driver}
                 onChange={(e) => setDriver(e.target.value as typeof driver)}
@@ -505,7 +504,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 <option value="ecs">ecs (AWS ECS Fargate)</option>
                 <option value="e2b">e2b (E2B MicroVMs)</option>
                 <option value="local">local (Test / Dev only)</option>
-              </select>
+              </OptionsSelect>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="s-conc" className="block text-sm font-medium">Max Concurrent Runs (1–64)</label>
@@ -533,13 +532,12 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
             Revoke your current browser session immediately or rotate workspace secrets from the
             GitHub &amp; LLM tabs above.
           </p>
-          <button
+          <Button
             type="button"
             onClick={() => void logout()}
-            className="px-4 py-2 rounded-md border border-accent text-accent text-sm font-medium hover:bg-accent hover:text-white transition-colors"
-          >
+>
             Sign out of this session
-          </button>
+          </Button>
         </div>
       )}
     </div>

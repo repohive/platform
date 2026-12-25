@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { OptionsSelect } from "@repohive/ui-components";
+import { Button, OptionsSelect } from "@repohive/ui-components";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { PageResult } from "@/lib/admin-api";
@@ -88,9 +88,9 @@ export function LoadState({ error, reload }: { error?: string; reload: () => voi
   return error ? (
     <div role="alert" className="admin-panel flex flex-wrap items-center gap-4 p-5 text-sm text-accent-deep">
       {error}
-      <button type="button" onClick={reload} className="admin-button">
+      <Button type="button" onClick={reload}>
         Retry
-      </button>
+      </Button>
     </div>
   ) : (
     <p role="status" className="admin-panel admin-empty">
@@ -117,20 +117,18 @@ export function Pagination({
         {total ? `${offset + 1}–${Math.min(total, offset + pageSize)} of ${total}` : "0 results"}
       </span>
       <div className="rh-display-flex-row rh-gap-8">
-        <button
-          className="admin-button"
+        <Button type="button"
           disabled={!offset}
           onClick={() => setOffset(Math.max(0, offset - pageSize))}
-        >
+>
           Previous
-        </button>
-        <button
-          className="admin-button"
+        </Button>
+        <Button type="button"
           disabled={offset + pageSize >= total}
           onClick={() => setOffset(offset + pageSize)}
-        >
+>
           Next
-        </button>
+        </Button>
       </div>
     </nav>
   );
@@ -216,7 +214,7 @@ export function SearchFilter({
       {label}
       <input
         type="search"
-        className="admin-input"
+        className="rh-input"
         placeholder={placeholder}
         onChange={(event) => {
           const value = event.currentTarget.value;
@@ -245,7 +243,7 @@ export function FilterSelect<V extends string>({
       <OptionsSelect
         optionCount={options.length}
         emptyLabel={`No ${label.toLowerCase()} options available`}
-        className="admin-input"
+        className="rh-input"
         value={value}
         onChange={(e) => onChange(e.target.value as V | "")}
       >
@@ -323,12 +321,12 @@ export function ActionDialog({
           </p>
         )}
         <div className="rh-display-flex-row rh-flex-wrap rh-justify-end rh-gap-8">
-          <button type="button" className="admin-button" disabled={pending} onClick={onClose}>
+          <Button type="button" disabled={pending} onClick={onClose}>
             Close
-          </button>
-          <button type="submit" className="admin-button admin-primary" disabled={pending || disabled}>
+          </Button>
+          <Button variant="primary" type="submit"  disabled={pending || disabled}>
             {pending ? "Saving…" : submitLabel}
-          </button>
+          </Button>
         </div>
       </form>
     </dialog>

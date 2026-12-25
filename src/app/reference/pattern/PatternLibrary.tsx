@@ -7,6 +7,7 @@ import { CopyButton, DownloadJsonButton } from "../CopyButton";
 import styles from "./pattern-library.module.css";
 
 import { PATTERN_TABS, type PatternTab } from "./pattern-tabs";
+import { OptionsSelect, Button } from "@repohive/ui-components";
 
 type Props = {
   tab: PatternTab;
@@ -54,7 +55,7 @@ function DownloadTextButton({ text, filename, label, type }: { text: string; fil
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  return <button type="button" className="rh-button" onClick={download}>{label}</button>;
+  return <Button type="button" onClick={download}>{label}</Button>;
 }
 
 function Code({ children, label }: { children: string; label: string }) {
@@ -101,11 +102,13 @@ function CssClasses({ patterns, categories, css, source }: Pick<Props, "patterns
         </label>
         <label className={"rh-field " + styles.narrow}>
           Category
-          <select className="rh-input" value={category} onChange={e => setCategory(e.currentTarget.value)}>
+          <OptionsSelect
+            optionCount={1 + (css.tokens ? 1 : 0) + categories.length}
+            emptyLabel="No categories available" className="rh-input" value={category} onChange={e => setCategory(e.currentTarget.value)}>
             <option value="all">All categories ({patterns.length})</option>
             {css.tokens ? <option value="Tokens">Tokens (:root variables)</option> : null}
             {categories.map(c => <option key={c} value={c}>{c} ({patterns.filter(p => p.category === c).length})</option>)}
-          </select>
+          </OptionsSelect>
         </label>
         <CopyButton text={fullCss} label="Copy CSS" />
         <DownloadTextButton text={fullCss} filename="repohive-patterns.css" label="Download CSS" type="text/css" />
@@ -158,7 +161,7 @@ function CssClasses({ patterns, categories, css, source }: Pick<Props, "patterns
       {!grouped.length && !showTokens ? (
         <div className="rh-card rh-display-flex-col rh-gap-12">
           <p className="rh-margin-0">No matching classes.</p>
-          <div><button type="button" className="rh-button" onClick={() => { setFilter(""); setCategory("all"); }}>Clear filters</button></div>
+          <div><Button type="button" onClick={() => { setFilter(""); setCategory("all"); }}>Clear filters</Button></div>
         </div>
       ) : null}
     </Section>
@@ -361,7 +364,7 @@ function Fonts() {
 
 function Example({ title, classes, children, code }: { title: string; classes: string[]; children: ReactNode; code: string }) {
   return (
-    <div className="rh-border rh-radius-lg rh-surface-panel rh-padding-16 rh-display-flex-col rh-gap-12" style={{ minWidth: 0 }}>
+    <div className="rh-border rh-radius-lg rh-surface-panel rh-padding-16 rh-display-flex-col rh-gap-12 rh-min-width-0">
       <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-justify-between rh-gap-8">
         <h3 className="rh-margin-0 rh-text-md rh-font-semibold">{title}</h3>
         <div className="rh-display-flex-row rh-flex-wrap rh-gap-4">

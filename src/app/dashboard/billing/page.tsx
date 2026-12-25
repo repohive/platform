@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type PlanTier } from "@/lib/api";
 import { PlanBadge, useEntitlements } from "@/components/FeatureGate";
+import { Button } from "@repohive/ui-components";
 
 const PLAN_CARDS: Array<{
   plan: PlanTier;
@@ -121,20 +122,18 @@ export default function BillingBetaPage() {
           </div>
           <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-6">
             {(["FREE", "PRO", "TEAM", "ENTERPRISE"] as PlanTier[]).map((tier) => (
-              <button
+              <Button
+                variant={currentPlan === tier ? "primary" : "default"}
+                size="sm"
+                className="font-mono"
                 key={tier}
                 type="button"
                 data-testid={`dev-plan-${tier}`}
                 disabled={busyPlan !== null}
                 onClick={() => handleDevPlanSwitch(tier)}
-                className={`px-3 py-1.5 rounded-md font-mono text-xs transition-colors ${
-                  currentPlan === tier
-                    ? "bg-accent text-white font-semibold"
-                    : "bg-panel-raised text-panel-muted hover:bg-panel-line"
-                }`}
               >
                 {busyPlan === tier ? "..." : tier}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -172,13 +171,14 @@ export default function BillingBetaPage() {
                 </ul>
               </div>
               {entitlements?.dev_plan_switch_enabled && !isCurrent && (
-                <button
+                <Button
+                  size="sm"
+                  className="w-full"
                   type="button"
                   onClick={() => handleDevPlanSwitch(card.plan)}
-                  className="w-full py-2 rounded-md border border-ink text-xs font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
                 >
                   Preview {card.plan}
-                </button>
+                </Button>
               )}
             </div>
           );
@@ -223,16 +223,14 @@ export default function BillingBetaPage() {
                 <p className="font-mono text-[11px] text-muted mt-1.5">{feat.key}</p>
               </div>
               {feat.beta_eligible ? (
-                <button
+                <Button
+                  variant={feat.beta_enabled ? "primary" : "default"}
+                  size="sm"
+                  className="shrink-0"
                   type="button"
                   data-testid={`beta-toggle-${feat.key}`}
                   disabled={busyBeta === feat.key}
                   onClick={() => handleBetaToggle(feat.key, !feat.beta_enabled)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                    feat.beta_enabled
-                      ? "bg-ok text-white hover:bg-ok-hover"
-                      : "bg-surface border border-ink text-ink hover:bg-contrast hover:text-contrast-fg"
-                  }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {busyBeta === feat.key
@@ -240,7 +238,7 @@ export default function BillingBetaPage() {
                     : feat.beta_enabled
                       ? "Enabled"
                       : "Enable Beta"}
-                </button>
+                </Button>
               ) : (
                 <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded border border-line-strong bg-stone font-mono text-[11px] text-muted">
                   <Lock className="h-3 w-3" /> TEAM+

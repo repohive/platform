@@ -30,6 +30,7 @@ import {
   PlanBadge,
   useEntitlements,
 } from "@/components/FeatureGate";
+import { Button } from "@repohive/ui-components";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -129,15 +130,14 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
           </div>
           <div className="rh-display-flex-row rh-items-center rh-gap-8">
           <ThemeToggle />
-          <button
+          <Button
             type="button"
             onClick={handleLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="p-2 rounded-md border border-line-strong text-muted hover:text-ink hover:border-ink transition-colors"
-          >
+>
             <LogOut className="h-4 w-4" />
-          </button>
+          </Button>
           </div>
         </div>
       </aside>

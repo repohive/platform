@@ -17,6 +17,7 @@ import {
   type WriteActionReceiptDTO,
 } from "@/lib/api";
 import { FeatureGate } from "@/components/FeatureGate";
+import { Button } from "@repohive/ui-components";
 
 export default function RollbacksPage() {
   const [receipts, setReceipts] = useState<WriteActionReceiptDTO[]>([]);
@@ -187,17 +188,18 @@ export default function RollbacksPage() {
                         </td>
                         <td className="px-4 py-3.5 text-right">
                           {r.status === "active" ? (
-                            <button
+                            <Button
+                              variant="primary"
+                              size="sm"
                               type="button"
                               onClick={() => {
                                 setConfirmReceipt(r);
                                 setReason("Operator-initiated 1-click rollback");
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-accent text-white text-xs font-medium hover:bg-accent-hover transition-colors"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                               {actionLabel}
-                            </button>
+                            </Button>
                           ) : (
                             <span className="text-xs font-mono text-muted">Completed</span>
                           )}
@@ -236,25 +238,26 @@ export default function RollbacksPage() {
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-3 py-2 rounded-md border border-line-strong text-sm"
+                className="rh-input rh-width-full"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={() => setConfirmReceipt(null)}
-                className="px-3.5 py-2 rounded-md border border-line-strong text-xs font-medium"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
                 type="button"
                 disabled={busy}
                 onClick={handleConfirmRollback}
-                className="px-4 py-2 rounded-md bg-accent text-white text-xs font-medium hover:bg-accent-hover disabled:opacity-50"
               >
                 {busy ? "Rolling back..." : "Execute Rollback"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

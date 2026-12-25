@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { RepositoryCapacity } from "@/lib/repository-capacity";
+import { Button } from "@repohive/ui-components";
 
 export function RepositoryCapacityState({
   capacity, loading, onRefresh, showManageLink = true,
@@ -13,7 +14,7 @@ export function RepositoryCapacityState({
   if (!capacity) return (
     <div className="space-y-1 text-sm text-muted">
       <p role="status">Repository allowance unavailable.</p>
-      {onRefresh && <button type="button" onClick={onRefresh} className="underline">Reload repository status</button>}
+      {onRefresh && <Button variant="link" type="button" onClick={onRefresh}>Reload repository status</Button>}
     </div>
   );
   return (

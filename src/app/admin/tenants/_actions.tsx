@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { OptionsSelect } from "@repohive/ui-components";
+import { Button, OptionsSelect } from "@repohive/ui-components";
 import { adminApi, plans, type AdminTenant, type TenantPatch } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth";
 import type { Plan } from "@/lib/demo-data";
@@ -22,24 +22,22 @@ export function TenantActions({ tenant, onSaved }: { tenant: AdminTenant; onSave
 
   return (
     <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
-      <button
-        className="admin-button"
+      <Button type="button"
         onClick={() => {
           setPlan(tenant.plan);
           setEditing("plan");
         }}
-      >
+>
         Change plan
-      </button>
-      <button
-        className="admin-button"
+      </Button>
+      <Button type="button"
         onClick={() => {
           setReason("");
           setEditing("status");
         }}
-      >
+>
         {action}
-      </button>
+      </Button>
       {editing === "plan" && (
         <ActionDialog
           title={`Change plan for ${tenant.slug}`}
@@ -53,7 +51,7 @@ export function TenantActions({ tenant, onSaved }: { tenant: AdminTenant; onSave
             <OptionsSelect
               optionCount={plans.length}
               emptyLabel="No plans available"
-              className="admin-input"
+              className="rh-input"
               value={plan}
               onChange={(e) => setPlan(e.target.value as Plan)}
             >
@@ -84,7 +82,7 @@ export function TenantActions({ tenant, onSaved }: { tenant: AdminTenant; onSave
               <label className="admin-field">
                 Suspension reason
                 <textarea
-                  className="admin-input"
+                  className="rh-input rh-textarea"
                   rows={3}
                   required
                   value={reason}

@@ -8,6 +8,7 @@ import { Shell, StatusBadge } from "@/components/Shell";
 import { approveRunWrite, fetchRunDetail } from "@/lib/api";
 import { shareItem, triggerHaptic } from "@/lib/mobile-bridge";
 import type { AgentRun, RunStep } from "@/lib/demo-data";
+import { Button } from "@repohive/ui-components";
 
 export default function RunDetailPage() {
   const params = useParams<{ id: string }>();
@@ -100,10 +101,10 @@ export default function RunDetailPage() {
             </div>
 
             <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={() => void handleShare()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-paper text-xs font-medium text-ink hover:border-ink hover:text-ink transition-colors"
               >
                 {shareLabel ? (
                   <Check className="h-3.5 w-3.5 text-ok" />
@@ -111,7 +112,7 @@ export default function RunDetailPage() {
                   <Share2 className="h-3.5 w-3.5" />
                 )}
                 {shareLabel ?? "Share Run"}
-              </button>
+              </Button>
             </div>
 
             {run.status === "VERIFYING" && (
@@ -125,14 +126,15 @@ export default function RunDetailPage() {
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                   placeholder="GitHub maintainer token"
-                  className="px-2.5 py-1.5 rounded bg-paper border border-line text-xs"
+                  className="rh-input rh-input-sm rh-font-mono"
                 />
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
                   type="submit"
-                  className="px-3 py-1.5 rounded text-xs font-medium bg-warn text-white hover:bg-warn-deep"
                 >
                   Approve Write Gate
-                </button>
+                </Button>
               </form>
             )}
           </div>

@@ -4,7 +4,7 @@ import { useToastState } from "@/components/ToastScope";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { OptionsSelect } from "@repohive/ui-components";
+import { Button, OptionsSelect, useToast } from "@repohive/ui-components";
 import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import {
   privateRepositoryPlanRequired, readRepositoryWorkspace, repositoryActivationHold, repositoryFact,
@@ -32,7 +32,6 @@ import {
   updateLlmSettings,
   type DeployBotsRequest,
   type DeployBotsResponse,
-  type LlmTestResponse,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -138,7 +137,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   const [anthropicKey, setAnthropicKey] = useState("");
   const [openrouterKey, setOpenrouterKey] = useState("");
   const [testProvider, setTestProvider] = useState<"openai" | "anthropic" | "openrouter">("openai");
-  const [testResult, setTestResult] = useState<LlmTestResponse | null>(null);
+  const toast = useToast();
 
   // Step 3: Repos & Guardrails
   const [selectedRepoId, setSelectedRepoId] = useState<string>("");
@@ -338,7 +337,6 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
 
   async function handleTestLlm() {
     setError(null);
-    setTestResult(null);
     try {
       await requireWorkspaceViewer(viewer);
       if (!alive.current) return;
@@ -347,7 +345,11 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         model: defaultModel,
       });
       await requireWorkspaceViewer(viewer);
-      if (alive.current) setTestResult(res);
+      if (alive.current) {
+        const text = "[" + res.latency_ms + "ms] " + res.message;
+        if (res.ok) toast.success(text);
+        else toast.danger(text);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "LLM verification failed");
     }
@@ -518,13 +520,13 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         {shownBanner && <p role="status" className="text-sm text-ok">
           {shownBanner}{" "}
           {installedRepoCount !== undefined && !banner && (
-            <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
+            <Button variant="link" type="button" onClick={() => setStep("repos")}>Choose repositories</Button>
           )}
         </p>}
         {activationOutcome}
         <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16">
           <Link href="/dashboard/settings" className={BTN_PRIMARY}>Workspace settings</Link>
-          <button type="button" onClick={() => setStep("repos")} className="text-sm underline">Deploy bots to a repository</button>
+          <Button variant="link" type="button" onClick={() => setStep("repos")}>Deploy bots to a repository</Button>
         </div>
       </section>
     );
@@ -577,7 +579,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
           {installedRepoCount !== undefined && !banner && (
             <>
               {" "}
-              <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
+              <Button variant="link" type="button" onClick={() => setStep("repos")}>Choose repositories</Button>
             </>
           )}
         </div>
@@ -593,7 +595,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
               {statusLoadFailed ? (
                 <>
                   Could not load GitHub setup.{" "}
-                  <button type="button" className="underline" onClick={() => void refreshConnection()}>Try again</button>
+                  <Button variant="link" type="button" onClick={() => void refreshConnection()}>Try again</Button>
                 </>
               ) : "Loading GitHub setup…"}
             </div>
@@ -609,7 +611,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                     <a href={installUrl} className={BTN_PRIMARY}>Install GitHub App</a>
                   ) : (
                     <div className="space-y-2">
-                      <button type="button" disabled className={BTN_PRIMARY}>Install GitHub App</button>
+                      <Button variant="primary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" disabled>Install GitHub App</Button>
                       <p className="text-sm text-muted">GitHub App installation is unavailable. Contact your RepoHive administrator to configure the Cloud app.</p>
                     </div>
                   )}
@@ -665,13 +667,14 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                     />
                   </div>
                 </div>
-                <button
+                <Button
+                  variant="primary"
+                  className="min-h-11 whitespace-nowrap w-full sm:w-auto"
                   type="button"
                   onClick={handleManifestRegister}
-                  className={BTN_PRIMARY}
                 >
                   Register GitHub App via Manifest
-                </button>
+                </Button>
 
                 {manifestPayload && (
                   <form
@@ -752,16 +755,16 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   />
                 </div>
                 <div className={ACTION_BAR}>
-                  <button type="submit" className={BTN_SECONDARY}>
+                  <Button variant="secondary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="submit">
                     Save GitHub credentials
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
           )}
           {status && (
             <div className="rh-display-flex-row rh-justify-end">
-              <button type="button" onClick={() => setStep("llm")} className={BTN_PRIMARY}>Next: LLM Keys →</button>
+              <Button variant="primary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" onClick={() => setStep("llm")}>Next: LLM Keys →</Button>
             </div>
           )}
         </div>
@@ -786,7 +789,9 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="llm-model" className="block text-sm font-medium">Default model</label>
-              <select
+              <OptionsSelect
+                optionCount={4}
+                emptyLabel="No models available"
                 id="llm-model"
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
@@ -796,28 +801,31 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 <option value="openai/gpt-4o">openai/gpt-4o</option>
                 <option value="anthropic/claude-3-5-sonnet">anthropic/claude-3-5-sonnet</option>
                 <option value="openrouter/anthropic/claude-3.5-sonnet">openrouter/anthropic/claude-3.5-sonnet</option>
-              </select>
+              </OptionsSelect>
             </div>
             <div className="space-y-1.5">
               <label htmlFor="test-provider" className="block text-sm font-medium">Verify provider</label>
               <div className="flex flex-col min-[400px]:flex-row gap-2">
-                <select
+                <OptionsSelect
+                  optionCount={3}
+                  emptyLabel="No providers available"
                   id="test-provider"
                   value={testProvider}
                   onChange={(e) => setTestProvider(e.target.value as typeof testProvider)}
-                  className="w-full min-w-0 min-[400px]:flex-1 min-h-11 rounded-md border border-line-strong bg-paper px-3 py-2.5 text-sm"
+                  className="rh-input rh-width-full rh-min-width-0 rh-input-lg min-[400px]:flex-1"
                 >
                   <option value="openai">OpenAI</option>
                   <option value="anthropic">Anthropic</option>
                   <option value="openrouter">OpenRouter</option>
-                </select>
-                <button
+                </OptionsSelect>
+                <Button
+                  variant="secondary"
+                  className="min-h-11 whitespace-nowrap w-full sm:w-auto shrink-0 min-[400px]:w-auto"
                   type="button"
                   onClick={handleTestLlm}
-                  className={`${BTN_SECONDARY} shrink-0 min-[400px]:w-auto`}
                 >
                   Test Connection
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -875,31 +883,18 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             </div>
           )}
 
-          {testResult && (
-            <div
-              role="status"
-              className={`rounded-lg border px-4 py-3 text-sm ${
-                testResult.ok
-                  ? "border-ok/30 bg-ok/10 text-ok"
-                  : "border-accent/40 bg-accent/10 text-accent-deep"
-              }`}
-            >
-              <span className="font-mono text-xs mr-2">[{testResult.latency_ms}ms]</span>
-              {testResult.message}
-            </div>
-          )}
 
           <div className={ACTION_BAR}>
-            <button type="button" onClick={() => setStep("github")} className={BTN_BACK}>
+            <Button variant="ghost" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" onClick={() => setStep("github")}>
               ← Back
-            </button>
+            </Button>
             <div className={ACTION_GROUP}>
-              <button type="submit" className={BTN_SECONDARY}>
+              <Button variant="secondary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="submit">
                 Save LLM settings
-              </button>
-              <button type="button" onClick={() => setStep("repos")} className={BTN_PRIMARY}>
+              </Button>
+              <Button variant="primary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" onClick={() => setStep("repos")}>
                 Next: Repos &amp; Bots →
-              </button>
+              </Button>
             </div>
           </div>
         </form>
@@ -950,7 +945,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
               </OptionsSelect>
               {inventoryUnavailable && <p role="alert" className="text-sm text-accent-deep">
                 Could not load GitHub repositories.{" "}
-                <button type="button" onClick={() => void refreshConnection()} className="underline">Retry</button>
+                <Button variant="link" type="button" onClick={() => void refreshConnection()}>Retry</Button>
               </p>}
               {activationHold === "limit_reached" && <p role="status" className="text-sm text-accent-deep">There is no slot for a new repository. Existing eligible repositories can still be configured.</p>}
               {activationHold === "over_limit" && <p role="status" className="text-sm text-accent-deep">
@@ -980,7 +975,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 aria-label="Enable Self-Dogfood Mode"
                 checked={selfDogfood}
                 onChange={(e) => setSelfDogfood(e.target.checked)}
-                className="h-5 w-5 accent-accent cursor-pointer"
+                className="rh-checkbox rh-cursor-pointer"
               />
             </div>
           </div>
@@ -1003,7 +998,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                       type="checkbox"
                       checked={checked}
                       onChange={() => toggleAgent(a.id)}
-                      className="mt-0.5 accent-accent"
+                      className="rh-checkbox"
                     />
                     <div>
                       <div className="text-xs font-semibold text-ink">{a.label}</div>
@@ -1019,18 +1014,15 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             <div className="text-sm font-medium">Stack preset</div>
             <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
               {PRESETS.map((p) => (
-                <button
+                <Button
+                  variant={stackPreset === p.id ? "primary" : "default"}
+                  size="sm"
                   key={p.id}
                   type="button"
                   onClick={() => selectPreset(p.id)}
-                  className={`px-3.5 py-2 rounded-md border text-xs font-medium transition-colors ${
-                    stackPreset === p.id
-                      ? "bg-contrast text-contrast-fg border-contrast"
-                      : "bg-paper text-ink border-line-strong"
-                  }`}
                 >
                   {p.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -1074,7 +1066,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   type="checkbox"
                   checked={autoMerge}
                   onChange={(e) => setAutoMerge(e.target.checked)}
-                  className="accent-accent"
+                  className="rh-checkbox"
                 />
                 Allow auto-merge for verified safe paths
               </label>
@@ -1083,23 +1075,24 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 value={autoMergePaths}
                 disabled={!autoMerge}
                 onChange={(e) => setAutoMergePaths(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono disabled:opacity-50"
+                className="rh-input rh-width-full rh-text-xs rh-font-mono"
               />
             </div>
           </div>
 
           <div className={ACTION_BAR}>
-            <button type="button" onClick={() => setStep("llm")} className={BTN_BACK}>
+            <Button variant="ghost" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" onClick={() => setStep("llm")}>
               ← Back
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
+              className="min-h-11 whitespace-nowrap w-full sm:w-auto"
               type="button"
               disabled={!selectionReady || previewing || deploying}
               onClick={() => void generatePreview()}
-              className={BTN_PRIMARY}
             >
               {previewing ? "Generating preview…" : "Preview .agents/ files →"}
-            </button>
+            </Button>
           </div>
         </fieldset>
       )}
@@ -1118,18 +1111,19 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
               </p>
             </div>
             <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
-              <button type="button" disabled={deploying} onClick={clearPreview} className={BTN_BACK}>
+              <Button variant="ghost" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" disabled={deploying} onClick={clearPreview}>
                 Change selection
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="primary"
+                className="min-h-11 whitespace-nowrap w-full sm:w-auto sm:px-5"
                 type="button"
                 disabled={deploying || !selectionReady || previewRequest?.repoId !== selectedRepoId}
                 onClick={handleDeployBots}
-                className={`${BTN_PRIMARY} sm:px-5`}
               >
                 <Rocket className="h-4 w-4" />
                 {deploying ? "Deploying bots…" : selectedRepo?.enabled ? "Deploy configuration" : "Deploy & Activate Bots"}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -1137,18 +1131,16 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             <div className="space-y-3">
               <div className="rh-display-flex-row rh-flex-wrap rh-gap-6">
                 {preview.files.map((f, idx) => (
-                  <button
+                  <Button
+                    variant={activeFileIdx === idx ? "primary" : "default"}
+                    size="sm"
+                    className="max-w-full break-all font-mono"
                     key={f.path}
                     type="button"
                     onClick={() => setActiveFileIdx(idx)}
-                    className={`max-w-full break-all px-3 py-1.5 min-h-9 rounded-md font-mono text-xs border ${
-                      activeFileIdx === idx
-                        ? "bg-contrast text-contrast-fg border-contrast"
-                        : "bg-paper text-muted border-line"
-                    }`}
                   >
                     {f.path}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <pre className="rounded-lg bg-panel text-panel-fg p-4 text-xs overflow-x-auto max-h-96 leading-relaxed">
@@ -1158,9 +1150,9 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
           )}
 
           <div className={ACTION_BAR}>
-            <button type="button" disabled={deploying} onClick={clearPreview} className={BTN_BACK}>
+            <Button variant="ghost" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" disabled={deploying} onClick={clearPreview}>
               ← Edit guardrails
-            </button>
+            </Button>
           </div>
         </div>
       )}

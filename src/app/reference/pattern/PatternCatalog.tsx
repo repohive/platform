@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@repohive/ui-components";
 
 type Rule = { selector: string; context: string[]; style: Record<string, string> };
 type Catalog = { classes: Record<string, Rule[]>; tokens: Rule[] };
@@ -76,7 +77,7 @@ function Source({ name, rules }: { name: string; rules: Rule[] }) {
         <h2 className="font-mono text-sm font-semibold">{name}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <span role="status" className="text-xs text-muted">{feedback}</span>
-          <button type="button" className="rh-button" onClick={copy}>Copy JSON</button>
+          <Button type="button" onClick={copy}>Copy JSON</Button>
         </div>
       </div>
       <pre
@@ -117,9 +118,9 @@ export function PatternCatalog() {
             onChange={event => { setFilter(event.currentTarget.value); setSelection(""); }}
           />
         </label>
-        <button type="button" className="rh-button rh-button-primary" onClick={() => download(catalog)}>
+        <Button variant="primary" type="button" onClick={() => download(catalog)}>
           Download all JSON
-        </button>
+        </Button>
       </div>
       <div className="grid items-start gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="min-w-0 space-y-2">
@@ -128,16 +129,17 @@ export function PatternCatalog() {
           </p>
           <nav aria-label="Pattern index" className="flex max-h-48 flex-wrap gap-1 overflow-y-auto p-1 md:max-h-[65dvh] md:flex-col md:flex-nowrap">
             {visible.map(name => (
-              <button
+              <Button
+                variant={name === active ? "primary" : "default"}
+                size="sm"
+                className="shrink-0 text-left font-mono"
                 key={name}
                 type="button"
                 aria-current={name === active ? "true" : undefined}
-                className={"min-h-10 shrink-0 rounded-md px-3 text-left font-mono text-xs " +
-                  (name === active ? "bg-contrast text-contrast-fg" : "text-muted hover:bg-stone hover:text-ink")}
                 onClick={() => setSelection(name)}
               >
                 {name === "tokens" ? "Theme tokens" : name}
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -146,7 +148,7 @@ export function PatternCatalog() {
         ) : (
           <div className="rh-card space-y-3">
             <p>No matching classes or tokens.</p>
-            <button type="button" className="rh-button" onClick={() => setFilter("")}>Clear search</button>
+            <Button type="button" onClick={() => setFilter("")}>Clear search</Button>
           </div>
         )}
       </div>

@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { adminApi, type AdminRepo } from "@/lib/admin-api";
 import { ActionDialog, Badge, dateTime, LoadState, Table, useAdminData } from "../../_ui";
 import { TenantActions } from "../_actions";
+import { Button } from "@repohive/ui-components";
 
 export default function TenantPage() {
   const { id } = useParams<{ id: string }>();
@@ -87,9 +88,9 @@ export default function TenantPage() {
                       {item.paused && " · Paused"}
                     </td>
                     <td>
-                      <button className="admin-button" onClick={() => setRepo(item)}>
+                      <Button type="button" onClick={() => setRepo(item)}>
                         {item.enabled ? "Disable" : "Enable"}
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,7 @@ import { CheckCircle2, FileDiff, ShieldCheck, XCircle } from "lucide-react";
 import { decideApproval, fetchApprovals, type ApprovalItemDTO } from "@/lib/api";
 import { FeatureGate } from "@/components/FeatureGate";
 import { triggerHaptic } from "@/lib/mobile-bridge";
+import { Button } from "@repohive/ui-components";
 
 export default function ApprovalsPage() {
   const [items, setItems] = useState<ApprovalItemDTO[]>([]);
@@ -153,24 +154,25 @@ export default function ApprovalsPage() {
 
                 {item.decision === "pending" && (
                   <div className="pt-2 border-t border-stone flex flex-wrap items-center justify-end gap-2.5">
-                    <button
+                    <Button
+                      size="sm"
                       type="button"
                       disabled={busyId === item.run_id}
                       onClick={() => handleDecision(item.run_id, "reject")}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-line-strong bg-surface text-xs font-medium text-ink hover:border-accent hover:text-accent disabled:opacity-50"
                     >
                       <XCircle className="h-4 w-4" />
                       Reject & Discard
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
                       type="button"
                       disabled={busyId === item.run_id}
                       onClick={() => handleDecision(item.run_id, "approve")}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-ok text-white text-xs font-medium hover:bg-ok-hover disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       {busyId === item.run_id ? "Processing..." : "Approve & Push to GitHub"}
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>

@@ -24,6 +24,7 @@ import {
   type WebhookDeliveryDTO,
 } from "@/lib/api";
 import { FeatureGate, useEntitlements } from "@/components/FeatureGate";
+import { OptionsSelect, Button } from "@repohive/ui-components";
 
 type LogsTab = "runs" | "webhooks" | "audit";
 
@@ -149,14 +150,14 @@ export default function LogsPage() {
           <span className="px-3 py-1.5 rounded-md border border-line bg-stone font-mono text-xs text-muted">
             Retention: <strong className="text-ink">{retentionDays}d</strong> ({entitlements?.plan ?? "FREE"})
           </span>
-          <button
+          <Button
+            size="sm"
             type="button"
             onClick={loadAll}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line-strong bg-surface text-xs font-medium text-ink hover:border-ink"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -173,22 +174,19 @@ export default function LogsPage() {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
-              <button
+              <Button
+                variant={active ? "secondary" : "ghost"}
+                className="shrink-0 whitespace-nowrap"
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
-                  active
-                    ? "border-ink text-ink"
-                    : "border-transparent text-muted hover:text-ink"
-                }`}
               >
                 <Icon className="h-4 w-4" />
                 <span>{t.label}</span>
                 <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-stone text-muted">
                   {t.count}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -196,18 +194,15 @@ export default function LogsPage() {
         {tab === "runs" && (
           <div className="pb-2">
             {canLive ? (
-              <button
+              <Button
+                variant={liveStream ? "primary" : "default"}
+                size="sm"
                 type="button"
                 onClick={() => setLiveStream((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                  liveStream
-                    ? "bg-ok text-white border-ok"
-                    : "bg-surface text-ink border-line-strong hover:border-ink"
-                }`}
               >
                 <Radio className={`h-3.5 w-3.5 ${liveStream ? "animate-pulse" : ""}`} />
                 {liveStream ? "Live SSE Streaming" : "Start Live SSE"}
-              </button>
+              </Button>
             ) : (
               <span className="font-mono text-[11px] text-muted px-2.5 py-1 rounded border border-line bg-stone">
                 Live SSE requires PRO
@@ -228,13 +223,15 @@ export default function LogsPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Filter by repo, message, step kind..."
-                className="w-full pl-9 pr-3 py-2 rounded-md border border-line-strong bg-surface text-sm"
+                className="rh-input rh-width-full rh-padding-left-32"
               />
             </div>
-            <select
+            <OptionsSelect
+              optionCount={7}
+              emptyLabel="No agents available"
               value={agent}
               onChange={(e) => setAgent(e.target.value)}
-              className="px-3 py-2 rounded-md border border-line-strong bg-surface text-sm"
+              className="rh-input"
             >
               <option value="">All agents</option>
               <option value="triage">triage</option>
@@ -244,17 +241,19 @@ export default function LogsPage() {
               <option value="bump_deps">bump_deps</option>
               <option value="plan">plan</option>
               <option value="build">build</option>
-            </select>
-            <select
+            </OptionsSelect>
+            <OptionsSelect
+              optionCount={3}
+              emptyLabel="No levels available"
               value={level}
               onChange={(e) => setLevel(e.target.value)}
-              className="px-3 py-2 rounded-md border border-line-strong bg-surface text-sm"
+              className="rh-input"
             >
               <option value="">All levels</option>
               <option value="INFO">INFO</option>
               <option value="WARN">WARN</option>
               <option value="ERROR">ERROR</option>
-            </select>
+            </OptionsSelect>
           </div>
 
           <div className="rounded-xl border border-line bg-panel text-panel-fg overflow-hidden">
@@ -349,15 +348,15 @@ export default function LogsPage() {
                       </td>
                       <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         {canReplay ? (
-                          <button
+                          <Button
+                            size="sm"
                             type="button"
                             disabled={busyId === wh.delivery_id}
                             onClick={() => handleReplay(wh.delivery_id)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-ink text-xs font-medium text-ink hover:bg-contrast hover:text-contrast-fg disabled:opacity-50"
                           >
                             <RotateCw className="h-3 w-3" />
                             {busyId === wh.delivery_id ? "Replaying..." : "Replay"}
-                          </button>
+                          </Button>
                         ) : (
                           <span className="font-mono text-[11px] text-muted">PRO</span>
                         )}
@@ -398,22 +397,22 @@ export default function LogsPage() {
               <div className="rh-display-flex-row rh-items-center rh-gap-8">
                 {canExport ? (
                   <>
-                    <button
+                    <Button
+                      size="sm"
                       type="button"
                       onClick={() => handleExport("csv")}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line-strong bg-surface text-xs font-medium hover:border-ink"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export CSV
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      size="sm"
                       type="button"
                       onClick={() => handleExport("json")}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line-strong bg-surface text-xs font-medium hover:border-ink"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export JSON
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <span className="font-mono text-xs text-muted px-2.5 py-1 rounded border border-line bg-stone">

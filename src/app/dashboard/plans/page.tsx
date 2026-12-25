@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
 import { createPlanItem, fetchPlans, fetchRepos, updatePlanItem } from "@/lib/api";
 import type { PlanItem, Repository } from "@/lib/demo-data";
+import { Button } from "@repohive/ui-components";
 
 const COLUMNS: Array<{ key: "pending" | "approved" | "done" | "canceled"; label: string }> = [
   { key: "pending", label: "Proposed" },
@@ -81,7 +82,7 @@ export default function PlansPage() {
           <input
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm font-mono"
+            className="rh-input rh-width-full rh-font-mono"
           />
         </div>
         <div className="md:col-span-2">
@@ -90,7 +91,7 @@ export default function PlansPage() {
             value={titleInput}
             onChange={(e) => setTitleInput(e.target.value)}
             placeholder="Add retry backoff metric to Temporal activities"
-            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
+            className="rh-input rh-width-full"
           />
         </div>
         <div>
@@ -98,16 +99,16 @@ export default function PlansPage() {
           <input
             value={scopeInput}
             onChange={(e) => setScopeInput(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm font-mono"
+            className="rh-input rh-width-full rh-font-mono"
           />
         </div>
-        <button
+        <Button
+          variant="primary"
           type="submit"
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent-hover"
         >
           <Plus className="h-4 w-4" />
           Add Task
-        </button>
+        </Button>
       </form>
 
       {msg && (
@@ -145,20 +146,22 @@ export default function PlansPage() {
                   </div>
                   <div className="flex gap-2 pt-1">
                     {col.key === "pending" && (
-                      <button
+                      <Button type="button"
+                        variant="primary"
+                        size="sm"
                         onClick={() => void moveStatus(item, "approved")}
-                        className="text-xs px-2.5 py-1 rounded bg-accent/10 text-accent-deep border border-accent/30 hover:bg-accent/15"
                       >
                         Approve
-                      </button>
+                      </Button>
                     )}
                     {col.key === "approved" && (
-                      <button
+                      <Button type="button"
+                        variant="primary"
+                        size="sm"
                         onClick={() => void moveStatus(item, "done")}
-                        className="text-xs px-2.5 py-1 rounded bg-ok/10 text-ok border border-ok/30 hover:bg-ok/15"
                       >
                         Mark Done
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>

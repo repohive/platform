@@ -67,14 +67,14 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
         <div className="flex flex-wrap gap-2.5">
           {!setup?.completed && <Link
             href="/dashboard/setup"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover transition-colors"
+            className="rh-button rh-button-primary rh-gap-8"
           >
             <Wand2 className="h-4 w-4" />
             Guided Setup Wizard
           </Link>}
           <Link
             href="/dashboard/settings"
-            className="px-4 py-2 rounded-md border border-ink text-sm font-medium text-ink hover:bg-contrast hover:text-contrast-fg transition-colors"
+            className="rh-button"
           >
             Settings
           </Link>
@@ -93,7 +93,7 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
             </div>
             <Link
               href="/dashboard/setup"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover self-start"
+              className="rh-button rh-button-primary rh-gap-8 self-start"
             >
               Continue setup
               <ArrowRight className="h-4 w-4" />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { OptionsSelect } from "@repohive/ui-components";
+import { Button, OptionsSelect } from "@repohive/ui-components";
 import {
   adminApi,
   contactStatuses,
@@ -61,7 +61,7 @@ function MessageReader({
         <OptionsSelect
           optionCount={contactStatuses.length}
           emptyLabel="No contact statuses available"
-          className="admin-input"
+          className="rh-input"
           value={status}
           onChange={(e) => setStatus(e.target.value as ContactStatus)}
         >
@@ -74,7 +74,7 @@ function MessageReader({
       </label>
       <label className="admin-field">
         Internal notes
-        <textarea className="admin-input" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea className="rh-input rh-textarea" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
     </ActionDialog>
   );
@@ -95,14 +95,14 @@ export default function ContactsPage() {
           className="flex flex-wrap gap-1 border-b border-line"
         >
           {(["", ...contactStatuses] as const).map((status) => (
-            <button
+            <Button type="button"
+              variant={list.filters.status === status ? "secondary" : "ghost"} size="sm"
               key={status}
               aria-pressed={list.filters.status === status}
               onClick={() => list.filter({ status })}
-              className={`border-b-2 px-3 py-2 text-sm ${list.filters.status === status ? "border-accent font-medium text-ink" : "border-transparent text-muted hover:text-ink"}`}
             >
               {status ? readable(status) : "All"}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -115,9 +115,9 @@ export default function ContactsPage() {
               {list.data.items.map((contact) => (
                 <tr key={contact.id}>
                   <td>
-                    <button className="admin-link text-left" onClick={() => setSelected(contact)}>
+                    <Button variant="link" type="button" className="text-left" onClick={() => setSelected(contact)}>
                       {contact.topic}
-                    </button>
+                    </Button>
                   </td>
                   <td>
                     {contact.name}

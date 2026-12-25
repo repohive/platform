@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { OptionsSelect } from "@repohive/ui-components";
+import { Button, OptionsSelect } from "@repohive/ui-components";
 import Link from "next/link";
 import { Play, RefreshCw, ShieldAlert } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
@@ -98,20 +98,19 @@ export default function OverviewPage() {
           </p>
         </div>
         <div className="rh-display-flex-row rh-items-center rh-gap-8">
-          <button
+          <Button type="button"
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-sm border border-line bg-surface hover:bg-stone-hover"
-          >
+>
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
-          </button>
-          <button
+          </Button>
+          <Button type="button"
+            variant="primary"
             onClick={() => setShowTrigger((v) => !v)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-accent text-white hover:bg-accent-hover"
           >
             <Play className="h-4 w-4" />
             Trigger Run
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -134,7 +133,7 @@ export default function OverviewPage() {
               id="trigger-repo"
               value={triggerRepo}
               onChange={(e) => setTriggerRepo(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
+              className="rh-input rh-width-full"
             >
               {repos.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -151,7 +150,7 @@ export default function OverviewPage() {
               id="trigger-agent"
               value={triggerAgent}
               onChange={(e) => setTriggerAgent(e.target.value as AgentName)}
-              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
+              className="rh-input rh-width-full"
             >
               {ALL_AGENTS.map((a) => (
                 <option key={a} value={a}>
@@ -166,16 +165,16 @@ export default function OverviewPage() {
               value={triggerRequest}
               onChange={(e) => setTriggerRequest(e.target.value)}
               placeholder="e.g. Fix flaky webhook retry test"
-              className="w-full px-3 py-2 rounded-lg bg-paper border border-line text-sm"
+              className="rh-input rh-width-full"
             />
           </div>
-          <button
+          <Button
+            variant="primary"
             type="submit"
             disabled={!triggerRepo || !ALL_AGENTS.includes(triggerAgent)}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-ok text-white hover:bg-ok-hover disabled:opacity-60"
           >
             Start Workflow
-          </button>
+          </Button>
         </form>
       )}
 

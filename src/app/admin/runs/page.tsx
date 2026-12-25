@@ -13,6 +13,7 @@ import {
   Table,
   useAdminList,
 } from "../_ui";
+import { Button } from "@repohive/ui-components";
 
 export default function RunsPage() {
   const list = useAdminList(adminApi.runs, { status: "" as RunStatus | "", agent: "" as AgentName | "" });
@@ -74,9 +75,9 @@ export default function RunsPage() {
                   <td>{run.duration_seconds == null ? "—" : `${Math.round(run.duration_seconds)} s`}</td>
                   <td>
                     {activeStatuses.includes(run.status) ? (
-                      <button className="admin-button" onClick={() => setSelected(run)}>
+                      <Button type="button" onClick={() => setSelected(run)}>
                         Cancel
-                      </button>
+                      </Button>
                     ) : (
                       "—"
                     )}

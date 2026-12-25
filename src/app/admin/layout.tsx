@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Activity, ArrowLeft, Building2, Inbox, LayoutDashboard, LogOut, ScrollText } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { ToastScope } from "@/components/ToastScope";
-import { useToast } from "@repohive/ui-components";
+import { Button, useToast } from "@repohive/ui-components";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { isAdminHost, isSuperAdmin } from "@/lib/host";
 import { AuthGuard, useAuth } from "@/lib/auth";
@@ -93,16 +93,15 @@ function AdminFrame({ children }: { children: ReactNode }) {
           >
             {session.user.email}
           </span>
-          <button
+          <Button
             type="button"
             onClick={signOut}
             disabled={leaving}
-            className="admin-button"
             aria-label="Sign out"
             title="Sign out"
-          >
+>
             <LogOut size={16} aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-7 sm:px-8 lg:px-10 lg:py-10">

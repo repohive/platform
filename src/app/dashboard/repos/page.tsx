@@ -32,6 +32,7 @@ import {
   type RepositoryWorkspace, type WorkspaceViewer,
 } from "@/lib/repository-capacity";
 import { useAuth } from "@/lib/auth";
+import { Button } from "@repohive/ui-components";
 
 export default function ActiveReposPage() {
   const { session } = useAuth();
@@ -237,7 +238,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
         {viewer.canManageRepositories && <div className="flex items-center gap-2.5">
           <Link
             href="/dashboard/settings?tab=github"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-contrast text-contrast-fg text-xs font-medium hover:bg-contrast-hover"
+            className="rh-button rh-button-primary rh-button-sm rh-gap-6"
           >
             <Wand2 className="h-3.5 w-3.5" />
             Connect Repository
@@ -275,7 +276,10 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
             />
           </div>
           {canKillSwitch ? (
-            <button
+            <Button
+              variant={killSwitch?.active ? "primary" : "default"}
+              size="sm"
+              className="mt-2 w-full"
               type="button"
               onClick={() => {
                 void requireWorkspaceViewer(viewer).then(() => {
@@ -284,14 +288,9 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   );
                 }).catch(() => { if (alive.current) setError("Could not confirm the workspace or update the kill switch."); });
               }}
-              className={`mt-2 w-full px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                killSwitch?.active
-                  ? "bg-accent text-white hover:bg-accent-hover"
-                  : "bg-stone text-ink border border-line-strong hover:border-ink"
-              }`}
             >
               {killSwitch?.active ? "HALTED — Click to Resume" : "Engage Emergency Halt"}
-            </button>
+            </Button>
           ) : (
             <Link
               href="/dashboard/billing"
@@ -312,14 +311,14 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
         ) : inventoryUnavailable ? (
           <div role="alert" className="rounded-xl border border-line bg-surface p-8 text-sm text-muted lg:col-span-2">
             Could not load your repositories.{" "}
-            <button type="button" onClick={() => void load()} className="underline">Retry</button>
+            <Button variant="link" type="button" onClick={() => void load()}>Retry</Button>
           </div>
         ) : repos.length === 0 ? (
           <div className="rounded-xl border border-line bg-surface p-8 text-center lg:col-span-2">
             <p className="text-sm text-muted">No repositories connected yet.</p>
             <Link
               href="/dashboard/setup"
-              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-accent text-white text-xs font-medium"
+              className="rh-button rh-button-primary rh-button-sm rh-gap-6 mt-3"
             >
               Launch Guided Setup Wizard
             </Link>
@@ -398,15 +397,12 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
 
               <div className="pt-3 border-t border-stone flex flex-wrap items-center justify-between gap-2">
                 <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
-                  {viewer.canManageRepositories && repo.enabled && <button
+                  {viewer.canManageRepositories && repo.enabled && <Button
+                    variant={repo.paused ? "primary" : "default"}
+                    size="sm"
                     type="button"
                     disabled={busyRepoId !== null || confirmDeactivate !== null}
                     onClick={() => handleTogglePause(repo)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                      repo.paused
-                        ? "bg-ok text-white border-ok hover:bg-ok-hover"
-                        : "bg-surface text-ink border-line-strong hover:border-ink"
-                    }`}
                   >
                     {repo.paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
                     {busyRepoId === repo.id
@@ -414,21 +410,23 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                       : repo.paused
                         ? "Resume Bots"
                         : "Pause Bots"}
-                  </button>}
+                  </Button>}
 
-                  <button
+                  <Button
+                    size="sm"
                     type="button"
                     onClick={() => openHistory(repo)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-line-strong bg-surface text-xs font-medium text-ink hover:border-ink"
                   >
                     <History className="h-3.5 w-3.5" />
                     Policy History
-                  </button>
-                  {viewer.canManageRepositories && repo.enabled && <button type="button" disabled={busyRepoId !== null || confirmDeactivate !== null}
+                  </Button>
+                  {viewer.canManageRepositories && repo.enabled && <Button
+                    variant="link"
+                    size="sm" type="button" disabled={busyRepoId !== null || confirmDeactivate !== null}
                     onClick={() => proposeDeactivation(repo)}
-                    className="text-xs font-medium text-accent-deep underline disabled:opacity-60">
+                  >
                     Deactivate
-                  </button>}
+                  </Button>}
                 </div>
 
                 {viewer.canManageRepositories && <Link
@@ -445,12 +443,14 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   aria-label={`Confirm deactivation of ${repo.full_name}`}>
                   <p className="text-sm text-ink">Deactivate {repo.full_name}? This stops new bot runs for this repository without uninstalling the GitHub App or removing history.</p>
                   <div className="rh-display-flex-row rh-flex-wrap rh-gap-12">
-                    <button type="button" disabled={busyRepoId !== null} onClick={() => void handleDeactivate(repo)}
-                      className="text-sm font-medium text-accent-deep underline disabled:opacity-60">
+                    <Button
+                      variant="link" type="button" disabled={busyRepoId !== null} onClick={() => void handleDeactivate(repo)}
+                    >
                       {busyRepoId === repo.id ? "Deactivating…" : "Confirm deactivation"}
-                    </button>
-                    <button type="button" disabled={busyRepoId !== null} onClick={() => setConfirmDeactivate(null)}
-                      className="text-sm text-muted underline disabled:opacity-60">Cancel</button>
+                    </Button>
+                    <Button
+                      variant="link" type="button" disabled={busyRepoId !== null} onClick={() => setConfirmDeactivate(null)}
+                    >Cancel</Button>
                   </div>
                 </section>
               )}
@@ -471,13 +471,15 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                 Restore any prior <code className="font-mono">.agents/policy.json</code> snapshot in one click.
               </p>
             </div>
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
+              className="font-mono"
               type="button"
               onClick={() => { historyVersion.current += 1; setSelectedRepo(null); }}
-              className="text-xs font-mono text-muted hover:text-ink"
             >
               Close
-            </button>
+            </Button>
           </div>
           {historyLoading ? (
             <p className="text-xs text-muted">Loading policy snapshots...</p>
@@ -503,14 +505,14 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                       by {snap.created_by_email} · {new Date(snap.created_at).toLocaleString()}
                     </div>
                   </div>
-                  <button
+                  <Button
+                    size="sm"
                     type="button"
                     onClick={() => handleRestoreSnapshot(selectedRepo, snap)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-ink text-xs font-medium hover:bg-contrast hover:text-contrast-fg"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Restore v{snap.version}
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
