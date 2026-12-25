@@ -44,7 +44,9 @@ export default function ApprovalsPage() {
       triggerHaptic(decision === "approve" ? "success" : "warning");
       setNotice(
         decision === "approve"
-          ? `Approved & pushed ${updated.agent} run on ${updated.repo_full_name}. Receipt created in Rollbacks.`
+          ? updated.status === "DONE"
+            ? `Approved ${updated.agent} run on ${updated.repo_full_name}.`
+            : `Approved ${updated.agent} run on ${updated.repo_full_name}. The paused workflow is resuming to push to GitHub.`
           : `Rejected ${updated.agent} run on ${updated.repo_full_name}.`
       );
     } catch (err) {
