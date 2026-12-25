@@ -1,3 +1,4 @@
+import { request as httpRequest } from "node:http";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -118,16 +119,26 @@ async function verifyLocalDenial() {
       }
       return route.fulfill({ status: 403, json: { detail: "Denied" } });
     });
+    // Without a session cookie the server sends the visit to operator sign-in.
+    // fetch() drops an explicit Host header, so use node:http for the operator host.
+    const anonymous = await new Promise((resolve, reject) => {
+      const req = httpRequest({ host: "127.0.0.1", port: 4312, path: "/admin", headers: { Host: "admin.localhost:4312" } }, res => {
+        res.resume();
+        res.on("end", () => resolve({ status: res.statusCode, headers: res.headers }));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(anonymous.status, 307);
+    assert.equal(new URL(anonymous.headers.location, origin).pathname, "/login");
+    assert.equal(new URL(anonymous.headers.location, origin).search, "?r=%2Fadmin");
+    assert.equal(anonymous.headers["x-robots-tag"], "noindex, nofollow");
     const page = await ctx.newPage();
     page.setDefaultTimeout(10000);
     await page.goto(origin + "/admin");
-    await page.waitForURL(origin + "/login?error=forbidden");
-    await page.getByRole("alert").filter({ hasText: "403" }).waitFor();
-    await page.reload();
-    await page.getByRole("alert").filter({ hasText: "403" }).waitFor();
-    assert.ok(calls.length > 0);
-    for (const call of calls) assert.deepEqual(call, ["GET", "/api/v1/auth/me"]);
-    console.log("Admin denied locally without any logout requests.");
+    await page.waitForURL(origin + "/login?r=%2Fadmin");
+    assert.ok(calls.every(call => call[1] !== "/api/v1/auth/logout"), "No logout request");
+    console.log("Anonymous Admin visit redirected on the server without any logout requests.");
   } finally {
     await ctx.close();
   }

@@ -159,12 +159,11 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
     const credentials = { Cookie: cookie, Authorization: "Bearer fixture-not-forwarded" };
     const signedIn = { ...navigation, ...credentials };
 
+    // Server-side entry redirects no longer depend on an opt-in origin.
     disabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: "" });
     upstreamPort = disabled.port;
-    const off = await probe(origin, cert, "/login", { headers: signedIn });
-    assert.equal(off.status, 200);
-    assert.equal(off.headers.location, undefined);
-    assert.equal(observed.length, 0);
+    assertWorkspaceRedirect(await probe(origin, cert, "/login", { headers: signedIn }), origin);
+    assert.equal(observed.length, 1);
     await disabled.stop();
 
     enabled = await startPlatform({ ...settings, REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN: origin });
@@ -180,20 +179,53 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
         if (method === "HEAD") assert.equal(result.body, "");
       }
     }
-    assert.equal(observed.length, 4);
+    assert.equal(observed.length, 5);
     for (const hit of observed) assert.deepEqual(hit, { path: projection, cookie, bearer: undefined });
     console.log("Synthetic HTTPS entry requests", elapsed.length, "lookups", observed.length,
       "round-trip times (ms)", elapsed);
 
-    for (const path of [
-      "/login?r=%2Fdashboard%2Fruns", "/login?r=%2Freference%2Fuic",
-      "/login?next=%2Fsetup", "/login?error=retry", "/login?r=", "/signup?r=%2Fdashboard",
-      "/login?redirect=false", "/signup?redirect=true&redirect=false",
+    // A verified session leaves the forms on the server and honors a validated return.
+    for (const [path, destination] of [
+      ["/login?r=%2Fdashboard%2Fruns", "/dashboard/runs"],
+      ["/login?r=%2Freference%2Fuic", "/reference/uic"],
+      ["/login?next=%2Fsetup", "/setup"],
+      ["/login?error=retry", "/dashboard"],
+      ["/login?r=", "/dashboard"],
+      ["/signup?r=%2Fdashboard%2Frepos", "/dashboard/repos"],
+      ["/login?r=%2F%2Fevil.test", "/dashboard"],
+      ["/login?redirect=false", "/dashboard"],
+      ["/signup?redirect=true&redirect=false", "/dashboard"],
     ]) {
       const result = await probe(origin, cert, path, { headers: signedIn });
-      assert.equal(result.status, 200, path);
-      assert.equal(result.headers.location, undefined, path);
+      assert.equal(result.status, 307, path);
+      assert.equal(new URL(result.headers.location, origin).href, origin + destination, path);
     }
+    // Logged-out protected pages redirect on the server with the encoded return path.
+    for (const [path, r] of [
+      ["/dashboard", "/dashboard"],
+      ["/dashboard/settings?tab=github", "/dashboard/settings?tab=github"],
+      ["/dashboard/runs/id-2?q=a%2Bb", "/dashboard/runs/id-2?q=a%2Bb"],
+      ["/setup", "/setup"],
+    ]) {
+      for (const headers of [{}, { Cookie: "repohive_session=garbage" }]) {
+        const result = await probe(origin, cert, path, { headers });
+        assert.equal(result.status, 307, path);
+        const location = new URL(result.headers.location, origin);
+        assert.equal(location.origin, origin, path);
+        assert.equal(location.pathname, "/login", path);
+        assert.deepEqual([...location.searchParams], [["r", r]], path);
+        assert.match(result.headers["cache-control"] ?? "", /no-store/u);
+      }
+      const signed = await probe(origin, cert, path, { headers: signedIn });
+      assert.equal(signed.status, 200, "verified " + path);
+    }
+    state = "revoked";
+    const revoked = await probe(origin, cert, "/dashboard", { headers: { Cookie: cookie } });
+    assert.equal(revoked.status, 307, "revoked");
+    assert.equal((await probe(origin, cert, "/login?r=%2Fdashboard", { headers: signedIn })).status, 200, "revoked login stays");
+    state = "unavailable";
+    assert.equal((await probe(origin, cert, "/dashboard", { headers: { Cookie: cookie } })).status, 200, "unavailable falls back");
+    state = "verified";
     for (const [label, headers] of [
       ["unmarked legacy client", credentials],
       ["Next prefetch header hidden by the adapter", { ...credentials, "next-router-prefetch": "1" }],
@@ -203,9 +235,7 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       ["prerender purpose", { ...signedIn, "sec-purpose": "prefetch;prerender" }],
       ["iframe navigation", { ...signedIn, "sec-fetch-dest": "iframe" }],
     ]) {
-      const result = await probe(origin, cert, "/login", { headers });
-      assert.equal(result.status, 200, label);
-      assert.equal(result.headers.location, undefined, label);
+      assertWorkspaceRedirect(await probe(origin, cert, "/login", { headers }), origin);
     }
 
     // Next can normalize an incomplete Flight request to this same page's
@@ -218,33 +248,34 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       const target = new URL(flight.headers.location, origin);
       assert.equal(flight.status, 307);
       assert.equal(target.origin, origin);
-      assert.equal(target.pathname, "/login");
-      assert.ok(target.searchParams.has("_rsc"));
+      // A verified session may be sent on to the dashboard by middleware.
+      assert.ok(["/login", "/dashboard"].includes(target.pathname), target.pathname);
     } else {
       assert.ok(flight.status < 400, "The framework must be able to serve the Flight request.");
     }
     const wrongHost = await probe(origin, cert, "/login", {
       headers: { ...signedIn, Host: "not-the-configured-platform.fixture" },
     });
-    assert.equal(wrongHost.headers.location, undefined);
+    // Redirects stay on the requesting host and only use application paths.
+    assert.equal(wrongHost.status, 307);
+    assert.equal(new URL(wrongHost.headers.location).pathname, "/dashboard");
     const admin = await probe(origin, cert, "/login", { headers: { Host: "admin.fixture" } });
     assert.equal(admin.status, 200);
     assert.match(admin.body, /RepoHive Super-Admin/u);
-    assert.equal(observed.length, 4, "Recovery, background, wrong-host and Admin traffic must not be probed.");
+    const beforeAnonymous = observed.length;
 
     for (const headers of [{}, { Authorization: "Bearer fixture-only" }, { Cookie: cookie + "; " + cookie }]) {
       const result = await probe(origin, cert, "/login", { headers: { ...navigation, ...headers } });
       assert.equal(result.status, 200);
       assert.equal(result.headers.location, undefined);
     }
-    assert.equal(observed.length, 4);
+    assert.equal(observed.length, beforeAnonymous, "Anonymous login visits must not call Core.");
     for (state of ["revoked", "unavailable", "service", "wrong-tenant"]) {
       const result = await probe(origin, cert, "/login", { headers: signedIn });
       assert.equal(result.status, 200, state);
       assert.equal(result.headers.location, undefined, state);
       assert.match(result.headers["cache-control"] ?? "", /\bno-store\b/u);
     }
-    assert.equal(observed.length, 8);
 
     state = "verified";
     const adminHeaders = { ...signedIn, Host: "admin.fixture" };
@@ -262,14 +293,15 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       // A later visit to the workspace with the same cookie must still work.
       assertWorkspaceRedirect(await probe(origin, cert, "/login", { method, headers: signedIn }), origin);
     }
-    assert.equal(observed.length, 14);
-    assert.deepEqual(observed.slice(8), [profile, profile, projection, profile, profile, projection]
-      .map(path => ({ path, cookie, bearer: undefined })));
+    for (const hit of observed) {
+      assert.equal(hit.cookie, cookie);
+      assert.equal(hit.bearer, undefined);
+      assert.ok([profile, projection].includes(hit.path));
+    }
     state = "unavailable";
     const offline = await probe(origin, cert, "/admin", { headers: adminHeaders });
     assert.equal(offline.status, 503);
     assert.equal(offline.headers["set-cookie"], undefined);
-    assert.equal(observed.length, 15);
   } catch (error) {
     for (const fixture of [enabled, disabled]) {
       const log = fixture?.diagnostics();

@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 
 // Use the candidate's built forms, routing and guards. Replace only the APIs.
 const origin = "http://127.0.0.1:4312";
+const fixtureCookie = "rs_" + "2".repeat(32) + "_" + "Q".repeat(43);
 const identity = {
   user: { id: "11111111-1111-4111-8111-111111111111", name: "Member", email: "member@example.test" },
   tenant: { id: "22222222-2222-4222-8222-222222222222", mode: "CLOUD", plan: "FREE", slug: "fixture" },
@@ -15,10 +16,11 @@ async function scenario(name, start, target, {
   signup = false, signedIn = false, protectedPath = false, retry = false, oauth = false,
 } = {}) {
   const context = await browser.newContext({ serviceWorkers: "block" });
+  if (signedIn) await context.addCookies([{ name: "repohive_session", value: fixtureCookie, url: origin }]);
   let member = signedIn;
   const writes = [], starts = [], errors = [], signupFields = [];
   try {
-    await context.route("**/*", route => {
+    await context.route("**/*", async route => {
       const req = route.request();
       const url = new URL(req.url());
       if (url.origin !== origin) return route.abort();
@@ -32,6 +34,8 @@ async function scenario(name, start, target, {
           return route.fulfill({ status: 401, json: { detail: "Please try again" } });
         }
         member = true;
+        // Core also sets the HttpOnly session cookie that server-side redirects read.
+        await context.addCookies([{ name: "repohive_session", value: fixtureCookie, url: origin }]);
         return route.fulfill({ status: signup ? 201 : 200, json: identity });
       }
       if (url.pathname === "/api/v1/auth/me") {

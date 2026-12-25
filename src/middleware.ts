@@ -2,16 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isAdminHost, isSuperAdmin } from "./lib/host";
 import { referenceHeaders } from "./lib/reference-headers";
 import { referenceAccess } from "./lib/reference-access";
-import { isReferencePagePath, WORKSPACE_HOME, workspaceLoginPath } from "./lib/return-path";
+import {
+  isReferencePagePath, WORKSPACE_HOME, workspaceLoginPath, workspaceReturnParam,
+} from "./lib/return-path";
 import {
   createWorkspaceSessionResolver,
   isWorkspaceAuthEntry,
-  isWorkspaceAuthRecovery,
-  isWorkspaceDocumentCandidate,
-  workspaceOriginForHost,
 } from "./lib/server-workspace-session";
 
 const coreUrl = (process.env.API_INTERNAL_URL || "http://api:8000").replace(/\/+$/, "");
+const SESSION_COOKIE = "repohive_session";
 
 function redirectTo(request: NextRequest, path: string) {
   // nextUrl can contain the internal listener address behind a reverse proxy.
@@ -29,27 +29,80 @@ function referenceRedirect(path: string, origin: URL) {
   return NextResponse.redirect(target, { status: 307, headers: referenceHeaders });
 }
 
+function isDocumentRequest(request: NextRequest) {
+  return request.method === "GET" || request.method === "HEAD";
+}
+
+function isProtectedWorkspacePath(path: string) {
+  // /setup is the public alias rewritten to /dashboard/setup.
+  return path === "/setup" || path === WORKSPACE_HOME || path.startsWith(WORKSPACE_HOME + "/");
+}
+
+function workspaceEntryDestination(params: URLSearchParams): string {
+  // Plain visits land on the dashboard. A requested return is honored only
+  // when it validates as a workspace (or reference) path.
+  if (!params.has("r") && !params.has("next")) return WORKSPACE_HOME;
+  return workspaceReturnParam(params);
+}
+
+type AdminSession = "anonymous" | "admin" | "member" | "unavailable";
+
+async function adminSession(request: NextRequest): Promise<AdminSession> {
+  const cookies = request.cookies.getAll(SESSION_COOKIE);
+  if (cookies.length === 0 || !cookies[0].value) return "anonymous";
+  // Ambiguous duplicate cookies are never treated as a session.
+  if (cookies.length !== 1) return "anonymous";
+  const options = {
+    headers: { Cookie: `${SESSION_COOKIE}=${encodeURIComponent(cookies[0].value)}` },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(2000),
+  } as const;
+  try {
+    const me = await fetch(`${coreUrl}/api/v1/auth/me`, options);
+    if (me.status === 401) return "anonymous";
+    if (!me.ok) return me.status === 403 ? "anonymous" : "unavailable";
+    return isSuperAdmin(await me.json()) ? "admin" : "member";
+  } catch {
+    return "unavailable";
+  }
+}
+
+function adminLoginPath(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  return "/login?" + new URLSearchParams({ r: pathname + search });
+}
+
+function adminReturnPath(params: URLSearchParams): string {
+  const values = params.getAll("r");
+  if (values.length !== 1) return "/admin";
+  const target = values[0];
+  const path = target.split("?", 1)[0];
+  if (!target || target.length > 8192 || /[\u0000-\u0020\u007f\\#]/.test(target)) return "/admin";
+  if (path !== "/admin" && !path.startsWith("/admin/")) return "/admin";
+  if (path.includes("//") || path.split("/").some(part => part === "." || part === "..")) return "/admin";
+  return target;
+}
+
 async function adminPage(request: NextRequest, path: string) {
   if (path !== "/login" && path !== "/admin" && !path.startsWith("/admin/")) {
     return redirectTo(request, path === "/signup" ? "/login" : "/admin");
   }
-
-  const cookie = request.cookies.get("repohive_session");
-  if (cookie) {
-    const headers = { Cookie: `repohive_session=${encodeURIComponent(cookie.value)}` };
-    const options = { headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(2000) } as const;
-    try {
-      const me = await fetch(`${coreUrl}/api/v1/auth/me`, options);
-      if (me.ok && !isSuperAdmin(await me.json())) {
-        // A valid workspace member can be denied on this host. Never revoke
-        // the shared session or redirect the denial page back to itself.
-        if (path === "/login") return NextResponse.next({ status: 403 });
-        return redirectTo(request, "/login?error=forbidden");
-      }
-      if (!me.ok && me.status !== 401) throw new Error("Session check unavailable");
-    } catch {
-      return new NextResponse("Unable to verify the operator session. Please retry.", { status: 503 });
-    }
+  const session = await adminSession(request);
+  if (session === "unavailable") {
+    return new NextResponse("Unable to verify the operator session. Please retry.", { status: 503 });
+  }
+  if (session === "member") {
+    // A valid workspace member can be denied on this host. Never revoke
+    // the shared session or redirect the denial page back to itself.
+    if (path === "/login") return NextResponse.next({ status: 403 });
+    return redirectTo(request, "/login?error=forbidden");
+  }
+  if (session === "admin" && path === "/login" && isDocumentRequest(request) &&
+      request.nextUrl.searchParams.get("error") !== "forbidden") {
+    return redirectTo(request, adminReturnPath(request.nextUrl.searchParams));
+  }
+  if (session === "anonymous" && path !== "/login" && isDocumentRequest(request)) {
+    // Server-side redirect before any operator markup is rendered.
+    return redirectTo(request, adminLoginPath(request));
   }
 
   const denied = path === "/login" && request.nextUrl.searchParams.get("error") === "forbidden";
@@ -87,14 +140,21 @@ export async function middleware(request: NextRequest) {
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
     if (isWorkspaceAuthEntry(request.method, path)) {
-      const origin = workspaceOriginForHost(process.env.REPOHIVE_PLATFORM_AUTH_ENTRY_ORIGIN, request.headers.get("host"));
-      if (!origin) return NextResponse.next();
-      const requestOrigin = request.headers.get("origin");
-      const verified = (!requestOrigin || requestOrigin === origin.origin) &&
-        !isWorkspaceAuthRecovery(path, request.nextUrl.searchParams) &&
-        isWorkspaceDocumentCandidate(request.headers) &&
-        await resolveSession("entry") === "verified";
-      response = verified ? NextResponse.redirect(new URL(WORKSPACE_HOME, origin)) : NextResponse.next();
+      // A verified cookie session leaves the sign-in forms before they render.
+      // Missing, expired, revoked or unverifiable sessions keep the form, so an
+      // expired cookie can never bounce between /login and /dashboard.
+      const verified = await resolveSession("entry") === "verified";
+      response = verified
+        ? redirectTo(request, workspaceEntryDestination(request.nextUrl.searchParams))
+        : NextResponse.next();
+      response.headers.set("Cache-Control", "private, no-store");
+    } else if (isProtectedWorkspacePath(path) && isDocumentRequest(request)) {
+      // Logged-out visitors are sent to sign-in on the server, before any
+      // protected markup streams. The client guard remains a fallback.
+      const session = await resolveSession("entry");
+      response = session === "anonymous" || session === "revoked"
+        ? redirectTo(request, workspaceLoginPath(path + request.nextUrl.search))
+        : NextResponse.next();
       response.headers.set("Cache-Control", "private, no-store");
     } else {
       if (!isReference) return NextResponse.next();
