@@ -151,3 +151,35 @@ the existing GitHub OAuth callback do not change.
 This setting does not enable a server redirect on the separate marketing
 homepage or alter its existing `redirect=false` behavior. In particular,
 a host-only Platform cookie is not available to the marketing server.
+
+
+## Using the console
+
+1. Sign in at [`/login`](https://platform.repohive.stashdev.com/login) or create a workspace at [`/signup`](https://platform.repohive.stashdev.com/signup).
+2. Complete `/dashboard/setup`: connect GitHub, add your own LLM key, and deploy the bots to repositories within your plan's allowance.
+3. Trigger bots from GitHub with slash commands such as `/fix` or `/repohive fix` on an issue or pull request.
+4. Operate from `/dashboard`: runs, logs, approvals, rollbacks, the Plan & Build board at `/dashboard/plans`, and plans and entitlements at `/dashboard/billing`.
+
+`/dashboard/billing` shows the plan cards, the beta program, and the live entitlements matrix resolved by Core. In production it has no Stripe checkout or billing-portal button yet, although Core exposes `POST /api/v1/billing/checkout` and `POST /api/v1/billing/portal`. The dev plan switcher appears only when Core runs outside production.
+
+## Checks
+
+```bash
+node --experimental-strip-types --test tests/return-path.test.mjs tests/server-workspace-session.test.mjs tests/repository-allowance.test.mjs
+pnpm exec tsc --noEmit
+pnpm build
+node --test tests/reference-gate.test.mjs
+node --test tests/server-workspace-entry.test.mjs
+```
+
+## Shared design libraries
+
+Platform installs exact public npm versions: `@repohive/tokens@0.1.1`, `@repohive/styles@0.1.1`, and `@repohive/ui-components@0.2.1`. Keep `package.json`, `pnpm-lock.yaml`, and `.repohive-release.json` together when upgrading or rolling back.
+
+## Related repositories
+
+[`repohive/core`](https://github.com/repohive/core) (API and workers) · [`repohive/site`](https://github.com/repohive/site) · [`repohive/docs`](https://github.com/repohive/docs) · [`repohive/mobile`](https://github.com/repohive/mobile) · [organization profile](https://github.com/repohive)
+
+## License
+
+[MIT](LICENSE) © 2026 RepoHive
