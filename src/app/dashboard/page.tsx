@@ -122,18 +122,18 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
 
       {/* KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-line bg-surface p-5">
+        <div className="rh-card rh-card-padding-lg">
           <div className="text-xs text-muted mb-2">Repository Allowance</div>
           <RepositoryCapacityState capacity={workspace?.capacity ?? null} loading={repoLoading} />
         </div>
-        <div className="rounded-xl border border-line bg-surface p-5">
+        <div className="rh-card rh-card-padding-lg">
           <div className="text-xs text-muted">Recent Agent Runs</div>
           <div className="font-display text-4xl text-ink mt-1">{runs.length}</div>
           <div className="font-mono text-xs text-ok mt-1">
             {runs.filter((r) => r.status === "DONE").length} succeeded
           </div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-5">
+        <div className="rh-card rh-card-padding-lg">
           <div className="text-xs text-muted">LLM Routing</div>
           <div className="font-display text-4xl text-ink mt-1 uppercase">
             BYOK
@@ -142,7 +142,7 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
             {setup?.llm_configured ? "Keys verified" : "Needs configuration"}
           </div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-5">
+        <div className="rh-card rh-card-padding-lg">
           <div className="text-xs text-muted">Self-Dogfooding</div>
           <div className="font-display text-4xl text-ink mt-1">
             {setup?.self_dogfood_active ? "Active" : "Off"}
@@ -154,7 +154,7 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
       </section>
 
       {/* Recent Runs */}
-      <section className="rounded-xl border border-line bg-surface overflow-hidden">
+      <section className="rh-card rh-overflow-hidden">
         <div className="px-5 py-4 border-b border-stone flex items-center justify-between">
           <h2 className="font-semibold text-sm text-ink">Recent Agent Activity</h2>
           <Link href="/dashboard/runs" className="text-xs font-medium text-accent hover:underline">

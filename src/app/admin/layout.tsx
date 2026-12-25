@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Activity, ArrowLeft, Building2, Inbox, LayoutDashboard, LogOut, ScrollText } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { ToastScope } from "@/components/ToastScope";
+import { useToast } from "@repohive/ui-components";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { isAdminHost, isSuperAdmin } from "@/lib/host";
 import { AuthGuard, useAuth } from "@/lib/auth";
@@ -23,7 +25,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
 
   const dedicatedHost = typeof window !== "undefined" && isAdminHost(window.location.hostname);
   if (!session || !isSuperAdmin(session)) {
@@ -40,12 +42,11 @@ function AdminFrame({ children }: { children: ReactNode }) {
 
   async function signOut() {
     setLeaving(true);
-    setError("");
     try {
       await logout();
       router.replace("/login");
     } catch {
-      setError("Sign out failed. Please try again.");
+      toast.danger("Sign out failed. Please try again.");
       setLeaving(false);
     }
   }
@@ -54,7 +55,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-paper text-ink lg:flex">
       <aside className="flex flex-col border-b border-line bg-stone lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <Link href="/admin" className="flex items-center gap-3">
+          <Link href="/admin" className="rh-display-flex-row rh-items-center rh-gap-12">
             <BrandMark />
             <span>
               <strong className="block text-sm">RepoHive</strong>
@@ -102,11 +103,6 @@ function AdminFrame({ children }: { children: ReactNode }) {
           >
             <LogOut size={16} aria-hidden="true" />
           </button>
-          {error && (
-            <p role="alert" className="text-sm text-accent-deep">
-              {error}
-            </p>
-          )}
         </div>
       </aside>
       <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-7 sm:px-8 lg:px-10 lg:py-10">
@@ -119,7 +115,9 @@ function AdminFrame({ children }: { children: ReactNode }) {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <AuthGuard>
-      <AdminFrame>{children}</AdminFrame>
+      <ToastScope>
+        <AdminFrame>{children}</AdminFrame>
+      </ToastScope>
     </AuthGuard>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Monitor, Moon, Sun } from "lucide-react";
+import { ThemeToggle as SharedThemeToggle } from "@repohive/ui-components";
 import { useEffect, useState } from "react";
 
 type ThemePref = "light" | "dark" | "system";
@@ -81,17 +82,13 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   const Icon = pref === "light" ? Sun : pref === "dark" ? Moon : Monitor;
 
   return (
-    <button
-      type="button"
-      onClick={cycle}
-      aria-label={mounted ? label : "Switch theme"}
-      title={mounted ? label : "Switch theme"}
-      className={
-        "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:text-ink hover:border-line-strong transition-colors cursor-pointer " +
-        className
-      }
+    <SharedThemeToggle
+      preference={mounted ? pref : "system"}
+      onPreferenceChange={() => cycle()}
+      variant="ghost"
+      className={"inline-flex h-9 w-9 shrink-0 items-center justify-center px-0 " + className}
     >
       <Icon className="h-4 w-4" aria-hidden="true" />
-    </button>
+    </SharedThemeToggle>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { OptionsSelect } from "@/components/OptionsSelect";
+import { OptionsSelect } from "@repohive/ui-components";
 import {
   adminApi,
   contactStatuses,

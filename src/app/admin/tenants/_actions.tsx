@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { OptionsSelect } from "@/components/OptionsSelect";
+import { OptionsSelect } from "@repohive/ui-components";
 import { adminApi, plans, type AdminTenant, type TenantPatch } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth";
 import type { Plan } from "@/lib/demo-data";
@@ -21,7 +21,7 @@ export function TenantActions({ tenant, onSaved }: { tenant: AdminTenant; onSave
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
       <button
         className="admin-button"
         onClick={() => {

@@ -10,9 +10,9 @@
     "start": "next start -p 3001"
   },
   "dependencies": {
-    "@repohive/styles": "0.1.0",
-    "@repohive/tokens": "0.1.0",
-    "@repohive/ui-components": "0.1.0",
+    "@repohive/styles": "0.1.1",
+    "@repohive/tokens": "0.1.1",
+    "@repohive/ui-components": "0.2.1",
     "ajv": "^8.17.1",
     "lucide-react": "^0.577.0",
     "next": "^16.0.0",

@@ -1,4 +1,6 @@
 "use client";
+import { Button } from "@repohive/ui-components";
+import { useToastState } from "@/components/ToastScope";
 
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -46,8 +48,8 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementsResponseDTO | null>(null);
   const [ws, setWs] = useState<WorkspaceSettingsDTO | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [error, setError] = useToastState("danger");
 
   // GitHub
   const [syncing, setSyncing] = useState(false);
@@ -246,7 +248,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-2 border-b border-line pb-4" role="tablist">
+      <div className="rh-display-flex-row rh-flex-wrap rh-gap-8 rh-border-bottom rh-padding-bottom-16" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -269,17 +271,6 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
           </button>
         ))}
       </div>
-
-      {notice && (
-        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent-deep">
-          {error}
-        </div>
-      )}
 
       {tab === "account" && (
         <div className="space-y-6">
@@ -332,13 +323,13 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               {viewer.canManageRepositories
                 ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
                 : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}
-              <div className="flex flex-wrap items-center gap-4 text-sm">
+              <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16 rh-text-sm">
                 {installUrl && <a href={installUrl} className="rounded-md bg-contrast px-4 py-2 text-contrast-fg">Install GitHub App</a>}
                 {viewer.canManageRepositories && installations.length > 0 && (
                   <>
-                    <button type="button" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} className="rounded-md border border-line-strong px-4 py-2 disabled:opacity-60">
+                    <Button variant="secondary" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} loading={syncing}>
                       {syncing ? "Syncing repositories…" : "Sync repositories"}
-                    </button>
+                    </Button>
                     <a href="https://github.com/settings/installations" className="underline">Manage access on GitHub</a>
                   </>
                 )}
@@ -350,7 +341,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
       )}
       {tab === "github" && selfHosted && viewer.canManageRepositories && (
         <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="rh-display-flex-row rh-items-center rh-justify-between">
             <h2 className="font-semibold text-base">GitHub App &amp; Webhook Health</h2>
             <span className="font-mono text-xs px-2.5 py-1 rounded bg-stone text-muted">
               {ws?.github_private_key_configured ? "PEM configured" : "PEM missing"}
@@ -363,7 +354,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 id="s-gh-id"
                 value={appId}
                 onChange={(e) => setAppId(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -372,7 +363,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 id="s-gh-slug"
                 value={appSlug}
                 onChange={(e) => setAppSlug(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
           </div>
@@ -389,7 +380,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               value={webhookSecret}
               onChange={(e) => setWebhookSecret(e.target.value)}
               placeholder="Leave blank to keep existing"
-              className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-sm font-mono"
+              className="rh-input rh-width-full rh-font-mono"
             />
           </div>
           <div className="space-y-1.5">
@@ -405,29 +396,22 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               value={pem}
               onChange={(e) => setPem(e.target.value)}
               placeholder="Leave blank to keep existing"
-              className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2 text-xs font-mono"
+              className="rh-input rh-width-full rh-font-mono rh-text-xs"
             />
           </div>
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
-          >
+          <Button type="submit" variant="primary">
             Save GitHub settings
-          </button>
+          </Button>
         </form>
       )}
 
       {tab === "llm" && (
         <form onSubmit={saveLlm} className="rounded-xl border border-line bg-surface p-6 space-y-5">
-          <div className="flex items-center justify-between gap-4">
+          <div className="rh-display-flex-row rh-items-center rh-justify-between rh-gap-16">
             <h2 className="font-semibold text-base">LLM Routing &amp; Encrypted BYOK Keys</h2>
-            <button
-              type="button"
-              onClick={runLlmTest}
-              className="px-3.5 py-1.5 rounded-md border border-ink text-xs font-medium hover:bg-contrast hover:text-contrast-fg"
-            >
+            <Button variant="secondary" size="sm" onClick={runLlmTest}>
               Test Connection
-            </button>
+            </Button>
           </div>
           {llmTest && (
             <div role="status" className={`rounded-lg border px-4 py-2.5 text-xs ${llmTest.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-accent/40 bg-accent/10 text-accent-deep"}`}>
@@ -441,7 +425,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 id="s-llm-model"
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -451,7 +435,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 value={fallbacks}
                 onChange={(e) => setFallbacks(e.target.value)}
                 placeholder="anthropic/claude-3-5-sonnet"
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
           </div>
@@ -468,7 +452,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 value={openaiKey}
                 onChange={(e) => setOpenaiKey(e.target.value)}
                 placeholder="sk-..."
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -481,7 +465,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 value={anthropicKey}
                 onChange={(e) => setAnthropicKey(e.target.value)}
                 placeholder="sk-ant-..."
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
             <div className="space-y-1.5">
@@ -494,17 +478,14 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 value={openrouterKey}
                 onChange={(e) => setOpenrouterKey(e.target.value)}
                 placeholder="sk-or-..."
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
-          >
+          <Button type="submit" variant="primary">
             Save LLM settings
-          </button>
+          </Button>
         </form>
       )}
 
@@ -518,7 +499,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 id="s-driver"
                 value={driver}
                 onChange={(e) => setDriver(e.target.value as typeof driver)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               >
                 <option value="docker">docker (Local / Self-Hosted)</option>
                 <option value="ecs">ecs (AWS ECS Fargate)</option>
@@ -535,16 +516,13 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 max={64}
                 value={concurrency}
                 onChange={(e) => setConcurrency(Number(e.target.value))}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               />
             </div>
           </div>
-          <button
-            type="submit"
-            className="px-5 py-2.5 rounded-md bg-accent text-white text-sm font-medium hover:bg-accent-hover"
-          >
+          <Button type="submit" variant="primary">
             Save runtime settings
-          </button>
+          </Button>
         </form>
       )}
 

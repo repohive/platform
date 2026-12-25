@@ -25,8 +25,8 @@ export default function TenantPage() {
       ) : (
         <>
           <section className="admin-panel space-y-4 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+            <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-justify-between rh-gap-12">
+              <div className="rh-display-flex-row rh-items-center rh-gap-12">
                 <strong>{tenant.plan}</strong>
                 <Badge value={tenant.suspended ? "suspended" : "active"} />
               </div>

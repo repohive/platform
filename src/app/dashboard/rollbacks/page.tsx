@@ -1,4 +1,5 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -23,8 +24,8 @@ export default function RollbacksPage() {
   const [confirmReceipt, setConfirmReceipt] = useState<WriteActionReceiptDTO | null>(null);
   const [reason, setReason] = useState("Operator-initiated 1-click rollback");
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,37 +79,26 @@ export default function RollbacksPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted">Recorded Receipts</div>
           <div className="text-2xl font-semibold text-ink mt-1">{receipts.length}</div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted">Rollback-Ready</div>
           <div className="text-2xl font-semibold text-ok mt-1">{activeCount}</div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted">Rolled Back</div>
           <div className="text-2xl font-semibold text-accent mt-1">{rolledBackCount}</div>
         </div>
       </div>
-
-      {notice && (
-        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
-          {error}
-        </div>
-      )}
 
       <FeatureGate
         feature="ops.rollback_pr"
         title="1-Click PR Rollback & Automated Revert"
         description="Close open agent PRs and delete branches, open automated git revert PRs for merged agent changes, or restore prior .agents/policy.json snapshots in a single click."
       >
-        <div className="rounded-xl border border-line bg-surface overflow-hidden">
+        <div className="rh-card rh-overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-stone text-xs font-mono uppercase text-muted border-b border-line">
@@ -143,7 +133,7 @@ export default function RollbacksPage() {
                     return (
                       <tr key={r.id} className="hover:bg-surface">
                         <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-2">
+                          <div className="rh-display-flex-row rh-items-center rh-gap-8">
                             {r.action_type === "pr_merged" ? (
                               <GitMerge className="h-4 w-4 text-ok" />
                             ) : r.action_type === "policy_updated" ? (

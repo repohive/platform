@@ -1,9 +1,10 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { OptionsSelect } from "@/components/OptionsSelect";
+import { OptionsSelect } from "@repohive/ui-components";
 import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import {
   privateRepositoryPlanRequired, readRepositoryWorkspace, repositoryActivationHold, repositoryFact,
@@ -59,11 +60,10 @@ const PRESETS: Array<{ id: StackPreset; label: string; cmds: string }> = [
 ];
 
 // Wizard buttons: consistent 44px touch targets, single-line labels, never shrink into neighbors.
-const BTN_BASE =
-  "inline-flex items-center justify-center gap-2 min-h-11 whitespace-nowrap rounded-md px-4 py-2.5 text-sm font-medium transition-colors";
-const BTN_BACK = `${BTN_BASE} w-full sm:w-auto border border-line-strong text-muted hover:text-ink`;
-const BTN_SECONDARY = `${BTN_BASE} w-full sm:w-auto border border-ink hover:bg-contrast hover:text-contrast-fg`;
-const BTN_PRIMARY = `${BTN_BASE} w-full sm:w-auto bg-accent text-white hover:bg-accent-hover disabled:opacity-60`;
+const BTN_BASE = "rh-button rh-gap-8 min-h-11 whitespace-nowrap w-full sm:w-auto";
+const BTN_BACK = `${BTN_BASE} rh-button-ghost`;
+const BTN_SECONDARY = `${BTN_BASE} rh-button-secondary`;
+const BTN_PRIMARY = `${BTN_BASE} rh-button-primary`;
 // Mobile: stacked, primary CTA on top (DOM order is reversed visually); desktop: Back left, actions right.
 const ACTION_BAR = "flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2";
 const ACTION_GROUP = "flex flex-col-reverse sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto";
@@ -110,7 +110,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   const [settings, setSettings] = useState<WorkspaceSettingsDTO | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [installedRepoCount, setInstalledRepoCount] = useState<number | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useToastState("danger");
 
   const [statusLoadFailed, setStatusLoadFailed] = useState(false);
   const [inventoryUnavailable, setInventoryUnavailable] = useState(false);
@@ -521,9 +521,8 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
           )}
         </p>}
-        {error && <p role="alert" className="text-sm text-accent-deep">{error}</p>}
         {activationOutcome}
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16">
           <Link href="/dashboard/settings" className={BTN_PRIMARY}>Workspace settings</Link>
           <button type="button" onClick={() => setStep("repos")} className="text-sm underline">Deploy bots to a repository</button>
         </div>
@@ -581,11 +580,6 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
               <button type="button" onClick={() => setStep("repos")} className="underline">Choose repositories</button>
             </>
           )}
-        </div>
-      )}
-      {error && (
-        <div role="alert" className="rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-accent-deep">
-          {error}
         </div>
       )}
 
@@ -656,7 +650,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                       id="manifest-app-name"
                       value={appName}
                       onChange={(e) => setAppName(e.target.value)}
-                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm"
+                      className="rh-input rh-width-full"
                     />
                   </div>
                   <div className="space-y-1">
@@ -667,7 +661,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                       id="manifest-public-url"
                       value={manifestPublicUrl}
                       onChange={(e) => setPublicUrl(e.target.value)}
-                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                      className="rh-input rh-width-full rh-font-mono"
                     />
                   </div>
                 </div>
@@ -711,7 +705,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                       value={manualAppId}
                       onChange={(e) => setManualAppId(e.target.value)}
                       placeholder="123456"
-                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                      className="rh-input rh-width-full rh-font-mono"
                     />
                   </div>
                   <div className="space-y-1">
@@ -721,7 +715,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                       value={manualSlug}
                       onChange={(e) => setManualSlug(e.target.value)}
                       placeholder="repohive-bot"
-                      className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                      className="rh-input rh-width-full rh-font-mono"
                     />
                   </div>
                 </div>
@@ -738,7 +732,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                     value={manualWebhookSecret}
                     onChange={(e) => setManualWebhookSecret(e.target.value)}
                     placeholder="whsec_..."
-                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                    className="rh-input rh-width-full rh-font-mono"
                   />
                 </div>
                 <div className="space-y-1">
@@ -754,7 +748,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                     value={manualPem}
                     onChange={(e) => setManualPem(e.target.value)}
                     placeholder="-----BEGIN RSA PRIVATE KEY-----"
-                    className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
+                    className="rh-input rh-width-full rh-font-mono rh-text-xs"
                   />
                 </div>
                 <div className={ACTION_BAR}>
@@ -766,7 +760,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             </div>
           )}
           {status && (
-            <div className="flex justify-end">
+            <div className="rh-display-flex-row rh-justify-end">
               <button type="button" onClick={() => setStep("llm")} className={BTN_PRIMARY}>Next: LLM Keys →</button>
             </div>
           )}
@@ -796,7 +790,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 id="llm-model"
                 value={defaultModel}
                 onChange={(e) => setDefaultModel(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               >
                 <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
                 <option value="openai/gpt-4o">openai/gpt-4o</option>
@@ -843,7 +837,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   value={openaiKey}
                   onChange={(e) => setOpenaiKey(e.target.value)}
                   placeholder="sk-proj-..."
-                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                  className="rh-input rh-width-full rh-font-mono"
                 />
               </div>
               <div className="space-y-1.5">
@@ -859,7 +853,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   value={anthropicKey}
                   onChange={(e) => setAnthropicKey(e.target.value)}
                   placeholder="sk-ant-..."
-                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                  className="rh-input rh-width-full rh-font-mono"
                 />
               </div>
               <div className="space-y-1.5">
@@ -875,7 +869,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   value={openrouterKey}
                   onChange={(e) => setOpenrouterKey(e.target.value)}
                   placeholder="sk-or-..."
-                  className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-sm font-mono"
+                  className="rh-input rh-width-full rh-font-mono"
                 />
               </div>
             </div>
@@ -942,7 +936,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 disabled={connectionLoading || inventoryUnavailable}
                 value={selectedRepoId}
                 onChange={(e) => { setSelectedRepoId(e.target.value); clearPreview(); }}
-                className="w-full rounded-md border border-line-strong bg-paper px-3.5 py-2.5 text-sm font-mono"
+                className="rh-input rh-width-full rh-font-mono"
               >
                 <option value="">Choose a repository</option>
                 {orderedRepos.map((r) => (
@@ -1023,7 +1017,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
 
           <div className="space-y-2.5">
             <div className="text-sm font-medium">Stack preset</div>
-            <div className="flex flex-wrap gap-2">
+            <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
               {PRESETS.map((p) => (
                 <button
                   key={p.id}
@@ -1051,7 +1045,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 rows={3}
                 value={verifyCommands}
                 onChange={(e) => setVerifyCommands(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
+                className="rh-input rh-width-full rh-font-mono rh-text-xs"
               />
             </div>
             <div className="space-y-1.5">
@@ -1062,7 +1056,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 id="allow-paths"
                 value={allowPaths}
                 onChange={(e) => setAllowPaths(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
+                className="rh-input rh-width-full rh-font-mono rh-text-xs"
               />
               <label htmlFor="deny-paths" className="block text-xs font-medium pt-2">
                 Denied path globs
@@ -1071,7 +1065,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 id="deny-paths"
                 value={denyPaths}
                 onChange={(e) => setDenyPaths(e.target.value)}
-                className="w-full rounded-md border border-line-strong bg-paper px-3 py-2 text-xs font-mono"
+                className="rh-input rh-width-full rh-font-mono rh-text-xs"
               />
             </div>
             <div className="space-y-2">
@@ -1123,7 +1117,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                 {preview?.files.length ?? 0} validated files ready
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
               <button type="button" disabled={deploying} onClick={clearPreview} className={BTN_BACK}>
                 Change selection
               </button>
@@ -1141,7 +1135,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
 
           {preview && preview.files.length > 0 && (
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="rh-display-flex-row rh-flex-wrap rh-gap-6">
                 {preview.files.map((f, idx) => (
                   <button
                     key={f.path}

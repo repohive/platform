@@ -1,5 +1,7 @@
 "use client";
 
+import { StatusPill } from "@repohive/ui-components";
+
 export function Shell({
   children,
   demo = false,
@@ -23,16 +25,5 @@ export function Shell({
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const s = status.toUpperCase();
-  const tone =
-    s === "DONE" || s === "SUCCEEDED" || s === "ACTIVE" || s === "COMPLETED"
-      ? "bg-ok/10 text-ok border-ok/30"
-      : s === "FAILED" || s === "CANCELED"
-        ? "bg-accent/10 text-accent border-accent/30"
-        : "bg-stone text-muted border-line";
-  return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded border font-mono text-xs ${tone}`}>
-      {status}
-    </span>
-  );
+  return <StatusPill status={status} size="sm" className="rh-font-mono rh-text-xs" />;
 }

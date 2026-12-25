@@ -1,4 +1,5 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileDiff, ShieldCheck, XCircle } from "lucide-react";
@@ -10,8 +11,8 @@ export default function ApprovalsPage() {
   const [items, setItems] = useState<ApprovalItemDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,7 +59,7 @@ export default function ApprovalsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Human-in-the-Loop Write Gate
@@ -74,17 +75,6 @@ export default function ApprovalsPage() {
           {pendingCount} pending review
         </span>
       </div>
-
-      {notice && (
-        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
-          {error}
-        </div>
-      )}
 
       <FeatureGate
         feature="ops.approval_gates"
@@ -106,9 +96,9 @@ export default function ApprovalsPage() {
                 key={item.run_id}
                 className="rounded-xl border border-line bg-surface p-5 space-y-4"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="rh-display-flex-row rh-flex-wrap rh-items-start rh-justify-between rh-gap-12">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
                       <span className="px-2 py-0.5 rounded bg-contrast text-contrast-fg font-mono text-[11px] uppercase">
                         {item.agent}
                       </span>

@@ -1,4 +1,5 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import { useState } from "react";
 import {
@@ -47,8 +48,8 @@ export default function BillingBetaPage() {
   const { entitlements, loading, switchPlan, setBeta } = useEntitlements();
   const [busyPlan, setBusyPlan] = useState<PlanTier | null>(null);
   const [busyBeta, setBusyBeta] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
 
   async function handleDevPlanSwitch(plan: PlanTier) {
     setBusyPlan(plan);
@@ -84,7 +85,7 @@ export default function BillingBetaPage() {
 
   return (
     <div className="space-y-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Plans, Entitlements & Early Access
@@ -96,7 +97,7 @@ export default function BillingBetaPage() {
             Central server-enforced entitlements control every agent, rollback tool, and governance feature across your workspace.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="rh-display-flex-row rh-items-center rh-gap-8">
           <span className="text-xs font-mono text-muted">Current plan:</span>
           <PlanBadge plan={currentPlan} />
         </div>
@@ -105,7 +106,7 @@ export default function BillingBetaPage() {
       {/* Dev / Local Plan Switcher Bar */}
       {entitlements?.dev_plan_switch_enabled && (
         <div className="rounded-xl border border-panel bg-panel text-panel-fg p-4 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+          <div className="rh-display-flex-row rh-items-center rh-gap-12">
             <div className="p-2 rounded-lg bg-accent text-white">
               <Wrench className="h-4 w-4" />
             </div>
@@ -118,7 +119,7 @@ export default function BillingBetaPage() {
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-6">
             {(["FREE", "PRO", "TEAM", "ENTERPRISE"] as PlanTier[]).map((tier) => (
               <button
                 key={tier}
@@ -139,17 +140,6 @@ export default function BillingBetaPage() {
         </div>
       )}
 
-      {notice && (
-        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
-          {error}
-        </div>
-      )}
-
       {/* Plan Comparison Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {PLAN_CARDS.map((card) => {
@@ -164,7 +154,7 @@ export default function BillingBetaPage() {
               }`}
             >
               <div>
-                <div className="flex items-center justify-between">
+                <div className="rh-display-flex-row rh-items-center rh-justify-between">
                   <PlanBadge plan={card.plan} />
                   {isCurrent && (
                     <span className="font-mono text-[10px] uppercase text-ok">Active</span>
@@ -197,7 +187,7 @@ export default function BillingBetaPage() {
 
       {/* Beta Program Early-Access Panel */}
       <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-justify-between rh-gap-12">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-ok/10 text-ok">
               <FlaskConical className="h-4 w-4" />
@@ -223,7 +213,7 @@ export default function BillingBetaPage() {
               className="rounded-lg border border-line bg-surface p-4 flex items-start justify-between gap-4"
             >
               <div>
-                <div className="flex items-center gap-2">
+                <div className="rh-display-flex-row rh-items-center rh-gap-8">
                   <span className="font-semibold text-sm text-ink">{feat.name}</span>
                   <span className="px-1.5 py-0.5 rounded bg-ok/10 text-ok font-mono text-[10px] uppercase">
                     Beta
@@ -262,7 +252,7 @@ export default function BillingBetaPage() {
       </div>
 
       {/* Full Feature & Entitlements Matrix */}
-      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+      <div className="rh-card rh-overflow-hidden">
         <div className="px-5 py-4 border-b border-line flex items-center justify-between">
           <div>
             <h2 className="font-semibold text-base text-ink">

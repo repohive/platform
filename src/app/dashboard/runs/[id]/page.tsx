@@ -81,7 +81,7 @@ export default function RunDetailPage() {
         <div className="space-y-6">
           <div className="p-6 rounded-xl border border-line bg-surface flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="flex items-center gap-3">
+              <div className="rh-display-flex-row rh-items-center rh-gap-12">
                 <h1 className="text-xl font-semibold font-mono">{run.id}</h1>
                 <StatusBadge status={run.status} />
               </div>
@@ -99,7 +99,7 @@ export default function RunDetailPage() {
               <div className="text-xs text-muted mt-1">Trigger: {run.trigger}</div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
               <button
                 type="button"
                 onClick={() => void handleShare()}
@@ -144,7 +144,7 @@ export default function RunDetailPage() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="p-5 rounded-xl border border-line bg-surface">
+            <div className="rh-card rh-card-padding-lg">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted mb-4">
                 Step Timeline
               </h2>
@@ -154,8 +154,8 @@ export default function RunDetailPage() {
                     key={step.id}
                     className="p-3.5 rounded-lg border border-line bg-paper"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="rh-display-flex-row rh-items-center rh-justify-between">
+                      <div className="rh-display-flex-row rh-items-center rh-gap-8">
                         <CheckCircle2 className="h-4 w-4 text-ok" />
                         <span className="font-mono text-xs font-medium">
                           #{step.seq} {step.kind}
@@ -178,7 +178,7 @@ export default function RunDetailPage() {
             </div>
 
             <div className="space-y-6">
-              <div className="p-5 rounded-xl border border-line bg-surface">
+              <div className="rh-card rh-card-padding-lg">
                 <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted mb-3">
                   <Terminal className="h-4 w-4" />
                   Verify Command Output
@@ -190,7 +190,7 @@ export default function RunDetailPage() {
                 </pre>
               </div>
 
-              <div className="p-5 rounded-xl border border-line bg-surface">
+              <div className="rh-card rh-card-padding-lg">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-muted mb-3">
                   Structured Pydantic Report &amp; Diff Summary
                 </h2>

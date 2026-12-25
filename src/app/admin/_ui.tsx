@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { OptionsSelect } from "@/components/OptionsSelect";
+import { OptionsSelect } from "@repohive/ui-components";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { PageResult } from "@/lib/admin-api";
@@ -116,7 +116,7 @@ export function Pagination({
       <span className="text-muted" role="status">
         {total ? `${offset + 1}–${Math.min(total, offset + pageSize)} of ${total}` : "0 results"}
       </span>
-      <div className="flex gap-2">
+      <div className="rh-display-flex-row rh-gap-8">
         <button
           className="admin-button"
           disabled={!offset}
@@ -322,7 +322,7 @@ export function ActionDialog({
             {error}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="rh-display-flex-row rh-flex-wrap rh-justify-end rh-gap-8">
           <button type="button" className="admin-button" disabled={pending} onClick={onClose}>
             Close
           </button>

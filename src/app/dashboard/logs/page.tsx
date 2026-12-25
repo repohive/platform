@@ -1,4 +1,5 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -38,8 +39,8 @@ export default function LogsPage() {
   const [agent, setAgent] = useState("");
   const [liveStream, setLiveStream] = useState(false);
   const [selectedWebhook, setSelectedWebhook] = useState<WebhookDeliveryDTO | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const canAudit = entitlements?.features?.["gov.audit_log"]?.allowed ?? false;
@@ -132,7 +133,7 @@ export default function LogsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Observability & Telemetry
@@ -144,7 +145,7 @@ export default function LogsPage() {
             Inspect zero-credential sandbox execution logs, replay GitHub webhooks, and verify workspace audit events.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="rh-display-flex-row rh-items-center rh-gap-8">
           <span className="px-3 py-1.5 rounded-md border border-line bg-stone font-mono text-xs text-muted">
             Retention: <strong className="text-ink">{retentionDays}d</strong> ({entitlements?.plan ?? "FREE"})
           </span>
@@ -158,17 +159,6 @@ export default function LogsPage() {
           </button>
         </div>
       </div>
-
-      {notice && (
-        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
-          {error}
-        </div>
-      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line">
@@ -380,7 +370,7 @@ export default function LogsPage() {
           </div>
 
           <div className="rounded-xl border border-line bg-surface p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="rh-display-flex-row rh-items-center rh-justify-between">
               <h3 className="font-semibold text-sm text-ink">Payload Inspector</h3>
               <span className="font-mono text-[11px] text-muted">HMAC Verified</span>
             </div>
@@ -401,11 +391,11 @@ export default function LogsPage() {
       {tab === "audit" && (
         <FeatureGate feature="gov.audit_log">
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-justify-between rh-gap-12">
               <p className="text-sm text-muted">
                 Immutable record of every workspace control change, rollback, approval, and beta toggle.
               </p>
-              <div className="flex items-center gap-2">
+              <div className="rh-display-flex-row rh-items-center rh-gap-8">
                 {canExport ? (
                   <>
                     <button
@@ -433,7 +423,7 @@ export default function LogsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-line bg-surface overflow-hidden">
+            <div className="rh-card rh-overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-stone text-xs font-mono uppercase text-muted border-b border-line">

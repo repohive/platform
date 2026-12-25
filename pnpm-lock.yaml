@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@repohive/styles':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@repohive/tokens':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@repohive/ui-components':
-        specifier: 0.1.0
-        version: 0.1.0(react@19.3.1)
+        specifier: 0.2.1
+        version: 0.2.1(react@19.3.1)
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
@@ -361,14 +361,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@repohive/styles@0.1.0':
-    resolution: {integrity: sha512-ayfGKcmZD2kj3WGAreBxxrQpmOv/hJ8SVH4lll6AfvbCtnrRzsOr0iKiLBLl25gAYUXRzNCfjGHwFxfjyEZWww==}
+  '@repohive/styles@0.1.1':
+    resolution: {integrity: sha512-PvFIiM7YILFpjf5kXxsKGOMCtxkCocidwLMpEV/3acIo175FThcYx/19FtLAuUL80EB40PR41bJafKxUkj08ig==}
 
-  '@repohive/tokens@0.1.0':
-    resolution: {integrity: sha512-JMDQjRsElck5/bN08rJFL2n1e7ZrakASDYcGmKOoL3KgVwoV38PLtqpYCFa0o50dBIYzC8X4KkyqUng52PWuBg==}
+  '@repohive/tokens@0.1.1':
+    resolution: {integrity: sha512-8M3wMdVf0/T10+6Jf81W2rzBd8DLgFn+DXNEYd1JZt9WMbA9w9Qfo+1PfCQGEgm491rooWTuuWP0NoErKstciQ==}
 
-  '@repohive/ui-components@0.1.0':
-    resolution: {integrity: sha512-dPizAuEubK5eYzlouakAUVGfJikGtwsmwANMFmARfS5DJ88LgE9Z8hZCviRxG4WsIfT4Ls3SHRBAD4PGOpz21A==}
+  '@repohive/ui-components@0.2.1':
+    resolution: {integrity: sha512-m8hluFSY2IJ3daUXol2sr3xQv0SJifMetd+22lMWCwtX4voAnpYSlY0Gt2/TN6rWtkB5uhyl/pB9NzlK5vD0aQ==}
     peerDependencies:
       react: ^19.0.0
 
@@ -910,16 +910,16 @@ snapshots:
   '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
-  '@repohive/styles@0.1.0':
+  '@repohive/styles@0.1.1':
     dependencies:
-      '@repohive/tokens': 0.1.0
+      '@repohive/tokens': 0.1.1
 
-  '@repohive/tokens@0.1.0': {}
+  '@repohive/tokens@0.1.1': {}
 
-  '@repohive/ui-components@0.1.0(react@19.3.1)':
+  '@repohive/ui-components@0.2.1(react@19.3.1)':
     dependencies:
-      '@repohive/styles': 0.1.0
-      '@repohive/tokens': 0.1.0
+      '@repohive/styles': 0.1.1
+      '@repohive/tokens': 0.1.1
       react: 19.3.1
 
   '@swc/helpers@0.5.24': {}

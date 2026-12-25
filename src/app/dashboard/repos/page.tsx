@@ -1,4 +1,5 @@
 "use client";
+import { useToastState } from "@/components/ToastScope";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -61,8 +62,8 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
   const [selectedRepo, setSelectedRepo] = useState<Repository | null>(null);
   const [history, setHistory] = useState<PolicySnapshotDTO[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
 
   const load = useCallback(async () => {
     const generation = ++readVersion.current;
@@ -221,7 +222,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Fleet Control Center
@@ -246,7 +247,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
 
       {/* Top Operational KPIs + Kill Switch Card */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted mb-2">Repository Allowance</div>
           <RepositoryCapacityState capacity={capacity} loading={loading} showManageLink={false} onRefresh={() => void load()} />
           {capacity && !loading && (
@@ -255,11 +256,11 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
             </p>
           )}
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted">Paused Repos</div>
           <div className="text-2xl font-semibold text-ink mt-1">{loading || inventoryUnavailable ? "—" : pausedCount}</div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4">
+        <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted">Concurrency Cap</div>
           <div className="text-2xl font-semibold text-ink mt-1">
             {entitlements?.limits?.concurrency ?? "—"}{" "}
@@ -267,7 +268,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
           </div>
         </div>
         <div className="rounded-xl border border-line bg-surface p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between">
+          <div className="rh-display-flex-row rh-items-center rh-justify-between">
             <span className="font-mono text-[11px] uppercase text-muted">Global Kill Switch</span>
             <AlertOctagon
               className={`h-4 w-4 ${killSwitch?.active ? "text-accent" : "text-ok"}`}
@@ -302,17 +303,6 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
         </div>
       </div>
 
-      {notice && (
-        <div className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-2.5 text-sm text-ok">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm text-accent">
-          {error}
-        </div>
-      )}
-
       {/* Repo Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {loading ? (
@@ -341,7 +331,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
               className="rounded-xl border border-line bg-surface p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
+                <div className="rh-display-flex-row rh-items-start rh-justify-between rh-gap-12">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="p-2 rounded-lg bg-stone text-ink">
                       <FolderGit2 className="h-4 w-4" />
@@ -394,7 +384,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   </p>
                 )}
 
-                {repo.enabled && <div className="flex flex-wrap gap-1.5">
+                {repo.enabled && <div className="rh-display-flex-row rh-flex-wrap rh-gap-6">
                   {["triage", "review", "fix", "bump_deps", "rebase"].map((ag) => (
                     <span
                       key={ag}
@@ -407,7 +397,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
               </div>
 
               <div className="pt-3 border-t border-stone flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
                   {viewer.canManageRepositories && repo.enabled && <button
                     type="button"
                     disabled={busyRepoId !== null || confirmDeactivate !== null}
@@ -454,7 +444,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                 <section className="space-y-2 rounded-md border border-accent/30 bg-accent/5 p-3"
                   aria-label={`Confirm deactivation of ${repo.full_name}`}>
                   <p className="text-sm text-ink">Deactivate {repo.full_name}? This stops new bot runs for this repository without uninstalling the GitHub App or removing history.</p>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="rh-display-flex-row rh-flex-wrap rh-gap-12">
                     <button type="button" disabled={busyRepoId !== null} onClick={() => void handleDeactivate(repo)}
                       className="text-sm font-medium text-accent-deep underline disabled:opacity-60">
                       {busyRepoId === repo.id ? "Deactivating…" : "Confirm deactivation"}
@@ -472,7 +462,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
       {/* Policy Version History Panel */}
       {selectedRepo && (
         <div className="rounded-xl border border-ink bg-surface p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="rh-display-flex-row rh-items-center rh-justify-between">
             <div>
               <h3 className="font-semibold text-base text-ink">
                 Policy Version History · <span className="font-mono">{selectedRepo.full_name}</span>
@@ -501,7 +491,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   className="p-3.5 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="rh-display-flex-row rh-items-center rh-gap-8">
                       <span className="px-2 py-0.5 rounded bg-contrast text-contrast-fg font-mono text-[11px]">
                         v{snap.version}
                       </span>

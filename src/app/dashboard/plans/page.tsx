@@ -135,7 +135,7 @@ export default function PlansPage() {
                   key={item.id}
                   className="p-3.5 rounded-lg border border-line bg-paper space-y-2"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="rh-display-flex-row rh-items-center rh-justify-between">
                     <span className="font-mono text-xs text-accent">{item.key}</span>
                     <StatusBadge status={item.status} />
                   </div>

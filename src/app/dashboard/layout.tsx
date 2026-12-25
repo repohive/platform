@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AuthGuard, useAuth } from "@/lib/auth";
 import { BrandMark } from "@/components/BrandMark";
+import { ToastScope } from "@/components/ToastScope";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { isSuperAdmin } from "@/lib/host";
 import { SetupStatusNav, useWorkspaceSetup } from "@/components/SetupStatusNav";
@@ -126,7 +127,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
               {session?.user?.email}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="rh-display-flex-row rh-items-center rh-gap-8">
           <ThemeToggle />
           <button
             type="button"
@@ -163,10 +164,12 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthGuard>
-      <EntitlementsProvider>
-        <DashboardFrame>{children}</DashboardFrame>
-      </EntitlementsProvider>
-    </AuthGuard>
+    <ToastScope>
+      <AuthGuard>
+        <EntitlementsProvider>
+          <DashboardFrame>{children}</DashboardFrame>
+        </EntitlementsProvider>
+      </AuthGuard>
+    </ToastScope>
   );
 }
