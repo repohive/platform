@@ -280,7 +280,7 @@ export default function LogsPage() {
                         entry.level === "ERROR"
                           ? "bg-accent/25 text-accent"
                           : entry.level === "WARN"
-                            ? "bg-amber-500/20 text-amber-300"
+                            ? "bg-warn/20 text-warn"
                             : "bg-ok/25 text-ok-bright"
                       }`}
                     >

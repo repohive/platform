@@ -106,7 +106,7 @@ export function SetupStatusNav({ status }: { status: SetupStatusDTO | null }) {
           className={
             "text-[10px] font-mono px-1.5 py-0.5 rounded border " +
             (allDone
-              ? "bg-emerald-600/10 text-ok border-emerald-600/30"
+              ? "bg-ok/10 text-ok border-ok/30"
               : "bg-accent/10 text-accent-deep border-accent/30")
           }
         >
@@ -129,7 +129,7 @@ export function SetupStatusNav({ status }: { status: SetupStatusDTO | null }) {
                   className={
                     "h-2 w-2 rounded-full shrink-0 " +
                     (item.configured
-                      ? "bg-emerald-600 ring-2 ring-emerald-600/20"
+                      ? "bg-ok ring-2 ring-ok/20"
                       : "bg-accent ring-2 ring-accent/20")
                   }
                 />

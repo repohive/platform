@@ -429,7 +429,7 @@ export default function BillingBetaPage() {
                         {f.source === "beta" ? "Beta Active" : "Unlocked"}
                       </span>
                     ) : f.beta_eligible ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-800 border border-amber-500/30 font-mono text-[11px]">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-warn/10 text-warn border border-warn/30 font-mono text-[11px]">
                         <FlaskConical className="h-3 w-3" />
                         Beta Eligible
                       </span>

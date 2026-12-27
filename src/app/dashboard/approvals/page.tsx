@@ -118,7 +118,7 @@ export default function ApprovalsPage() {
                         ? "bg-ok/10 text-ok border-ok/30"
                         : item.decision === "rejected"
                           ? "bg-accent/10 text-accent border-accent/30"
-                          : "bg-amber-500/10 text-amber-800 border-amber-500/30"
+                          : "bg-warn/10 text-warn border-warn/30"
                     }`}
                   >
                     {item.decision}
