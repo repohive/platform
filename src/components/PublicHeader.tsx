@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
-import { DOCS_URL, SITE_URL } from "@/lib/urls";
+import { DOCS_URL, SITE_HOME_URL } from "@/lib/urls";
 
 export function PublicHeader({ adminHost = false }: { adminHost?: boolean }) {
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-sm">
       <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-3 sm:gap-6">
-        <a href={adminHost ? "/admin" : SITE_URL} className="flex items-center gap-2.5 group shrink-0">
+        <a href={adminHost ? "/admin" : SITE_HOME_URL} className="flex items-center gap-2.5 group shrink-0">
           <BrandMark className="w-7 h-7 transition-transform duration-200 group-hover:scale-105" />
           <span className="font-semibold tracking-tight text-ink text-[15px]">
             RepoHive
@@ -18,7 +18,7 @@ export function PublicHeader({ adminHost = false }: { adminHost?: boolean }) {
         </a>
 
         <nav aria-label="Platform links" className="flex items-center gap-3 sm:gap-5 text-sm shrink-0">
-          <a href={SITE_URL} className="hidden sm:inline text-muted hover:text-ink transition-colors">
+          <a href={SITE_HOME_URL} className="hidden sm:inline text-muted hover:text-ink transition-colors">
             Website
           </a>
           <a href={DOCS_URL} className="hidden sm:inline text-muted hover:text-ink transition-colors">
