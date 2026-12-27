@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   authLogout,
   authMe,
+  getStoredToken,
   setStoredToken,
   type AuthResponseDTO,
 } from "./api";
@@ -55,9 +56,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [acceptSession]);
 
   useEffect(() => {
-    if (isAdminHost(window.location.hostname) && window.location.pathname === "/login" &&
+    const path = window.location.pathname;
+    const admin = isAdminHost(window.location.hostname);
+    if (admin && path === "/login" &&
         new URLSearchParams(window.location.search).get("error") === "forbidden") {
       setStoredToken(null);
+    }
+    const isPublicAuthPage =
+      path === "/login" ||
+      path === "/signup" ||
+      path === "/forgot-password" ||
+      path === "/reset-password";
+    if (!admin && isPublicAuthPage && !getStoredToken()) {
+      // Server middleware already handles signed-in cookie redirects on /login and /signup;
+      // skip anonymous /api/v1/auth/me probe so public auth pages never emit a 401 console error.
+      setLoading(false);
+      return;
     }
     void refresh();
   }, [refresh]);
