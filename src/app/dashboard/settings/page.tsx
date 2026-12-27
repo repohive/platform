@@ -1,5 +1,5 @@
 "use client";
-import { OptionsSelect, Button, useToast } from "@repohive/ui-components";
+import { Select, Button, useToast } from "@repohive/ui-components";
 import { useToastState } from "@/components/ToastScope";
 
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -492,19 +492,20 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-driver" className="block text-sm font-medium">Sandbox Driver</label>
-              <OptionsSelect
-                optionCount={3}
-                emptyLabel="No drivers available"
+              <Select
                 id="s-driver"
+                aria-label="Sandbox Driver"
+                emptyMessage="No drivers available"
+                fullWidth
                 value={driver}
-                onChange={(e) => setDriver(e.target.value as typeof driver)}
-                className="rh-input rh-width-full rh-font-mono"
-              >
-                <option value="docker">docker (Local / Self-Hosted)</option>
-                <option value="ecs">ecs (AWS ECS Fargate)</option>
-                <option value="e2b">e2b (E2B MicroVMs)</option>
-                <option value="local">local (Test / Dev only)</option>
-              </OptionsSelect>
+                onValueChange={(v) => { if (v) setDriver(v as typeof driver); }}
+                options={[
+                  { value: "docker", label: "docker (Local / Self-Hosted)" },
+                  { value: "ecs", label: "ecs (AWS ECS Fargate)" },
+                  { value: "e2b", label: "e2b (E2B MicroVMs)" },
+                  { value: "local", label: "local (Test / Dev only)" },
+                ]}
+              />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="s-conc" className="block text-sm font-medium">Max Concurrent Runs (1–64)</label>

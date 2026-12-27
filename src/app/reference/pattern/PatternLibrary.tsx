@@ -7,7 +7,7 @@ import { CopyButton, DownloadJsonButton } from "../CopyButton";
 import styles from "./pattern-library.module.css";
 
 import { PATTERN_TABS, type PatternTab } from "./pattern-tabs";
-import { OptionsSelect, Button } from "@repohive/ui-components";
+import { Select, Button } from "@repohive/ui-components";
 
 type Props = {
   tab: PatternTab;
@@ -102,13 +102,21 @@ function CssClasses({ patterns, categories, css, source }: Pick<Props, "patterns
         </label>
         <label className={"rh-field " + styles.narrow}>
           Category
-          <OptionsSelect
-            optionCount={1 + (css.tokens ? 1 : 0) + categories.length}
-            emptyLabel="No categories available" className="rh-input" value={category} onChange={e => setCategory(e.currentTarget.value)}>
-            <option value="all">All categories ({patterns.length})</option>
-            {css.tokens ? <option value="Tokens">Tokens (:root variables)</option> : null}
-            {categories.map(c => <option key={c} value={c}>{c} ({patterns.filter(p => p.category === c).length})</option>)}
-          </OptionsSelect>
+          <Select
+            aria-label="Category"
+            emptyMessage="No categories available"
+            fullWidth
+            value={category}
+            onValueChange={(v) => setCategory(v ?? "all")}
+            options={[
+              { value: "all", label: `All categories (${patterns.length})` },
+              ...(css.tokens ? [{ value: "Tokens", label: "Tokens (:root variables)" }] : []),
+              ...categories.map((c) => ({
+                value: c,
+                label: `${c} (${patterns.filter((p) => p.category === c).length})`,
+              })),
+            ]}
+          />
         </label>
         <CopyButton text={fullCss} label="Copy CSS" />
         <DownloadTextButton text={fullCss} filename="repohive-patterns.css" label="Download CSS" type="text/css" />

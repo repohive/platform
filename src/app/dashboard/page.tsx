@@ -35,8 +35,8 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
       setWorkspace(scoped);
       setRepoLoading(false);
       if (!scoped) return;
-      const recent = await fetchRuns();
-      if (generation !== sequence.current || recent.demo) return;
+      const recent = await fetchRuns().catch(() => null);
+      if (generation !== sequence.current || !recent) return;
       const auth = await requireWorkspaceViewer(viewer).catch(() => null);
       if (auth && generation === sequence.current) setRuns(recent.data.filter(run => run.tenant_id === viewer.tenantId));
     }

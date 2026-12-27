@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, OptionsSelect } from "@repohive/ui-components";
+import { Button, Select } from "@repohive/ui-components";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { PageResult } from "@/lib/admin-api";
@@ -240,20 +240,16 @@ export function FilterSelect<V extends string>({
   return (
     <label className="admin-field">
       {label}
-      <OptionsSelect
-        optionCount={options.length}
-        emptyLabel={`No ${label.toLowerCase()} options available`}
-        className="rh-input"
+      <Select
+        aria-label={label}
+        emptyMessage={`No ${label.toLowerCase()} options available`}
         value={value}
-        onChange={(e) => onChange(e.target.value as V | "")}
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {readable(option)}
-          </option>
-        ))}
-      </OptionsSelect>
+        onValueChange={(v) => onChange((v ?? "") as V | "")}
+        options={[
+          { value: "", label: "All" },
+          ...options.map((option) => ({ value: option, label: readable(option) })),
+        ]}
+      />
     </label>
   );
 }

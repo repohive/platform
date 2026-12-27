@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, OptionsSelect } from "@repohive/ui-components";
+import { Button, Select } from "@repohive/ui-components";
 import {
   adminApi,
   contactStatuses,
@@ -58,19 +58,14 @@ function MessageReader({
       <div className="whitespace-pre-wrap break-words rounded-lg bg-stone p-4">{contact.message}</div>
       <label className="admin-field">
         Status
-        <OptionsSelect
-          optionCount={contactStatuses.length}
-          emptyLabel="No contact statuses available"
-          className="rh-input"
+        <Select
+          aria-label="Status"
+          emptyMessage="No contact statuses available"
+          fullWidth
           value={status}
-          onChange={(e) => setStatus(e.target.value as ContactStatus)}
-        >
-          {contactStatuses.map((option) => (
-            <option key={option} value={option}>
-              {readable(option)}
-            </option>
-          ))}
-        </OptionsSelect>
+          onValueChange={(v) => { if (v) setStatus(v as ContactStatus); }}
+          options={contactStatuses.map((option) => ({ value: option, label: readable(option) }))}
+        />
       </label>
       <label className="admin-field">
         Internal notes

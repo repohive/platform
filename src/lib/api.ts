@@ -2,13 +2,6 @@ import { isAdminHost } from "./host";
 import { workspaceOAuthReturnPath } from "./return-path";
 import type { components } from "./api-types";
 import {
-  DEMO_PLANS,
-  DEMO_PLANS_CATALOG,
-  DEMO_POLICY,
-  DEMO_REPOS,
-  DEMO_RUNS,
-  DEMO_STEPS,
-  DEMO_USAGE,
   type AgentRun,
   type Entitlements,
   type Plan,
@@ -390,34 +383,18 @@ export async function fetchRuns(params?: {
   if (params?.agent) qs.set("agent", params.agent);
   if (params?.repo_id) qs.set("repo_id", params.repo_id);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  try {
-    const data = await requestJson<AgentRun[]>(`/api/v1/runs${suffix}`);
-    return { data, demo: false };
-  } catch (err) {
-    const filtered = DEMO_RUNS.filter((r) => {
-      if (params?.status && r.status !== params.status) return false;
-      if (params?.agent && r.agent !== params.agent) return false;
-      if (params?.repo_id && r.repo_id !== params.repo_id) return false;
-      return true;
-    });
-    return { data: filtered, demo: true, error: String(err) };
-  }
+  const data = await requestJson<AgentRun[]>(`/api/v1/runs${suffix}`);
+  return { data, demo: false };
 }
 
 export async function fetchRunDetail(
   id: string
 ): Promise<ApiResult<{ run: AgentRun; steps: RunStep[] }>> {
-  try {
-    const [run, steps] = await Promise.all([
-      requestJson<AgentRun>(`/api/v1/runs/${id}`),
-      requestJson<RunStep[]>(`/api/v1/runs/${id}/steps`),
-    ]);
-    return { data: { run, steps }, demo: false };
-  } catch (err) {
-    const run = DEMO_RUNS.find((r) => r.id === id) ?? DEMO_RUNS[0];
-    const steps = DEMO_STEPS[run.id] ?? DEMO_STEPS[DEMO_RUNS[0].id];
-    return { data: { run, steps }, demo: true, error: String(err) };
-  }
+  const [run, steps] = await Promise.all([
+    requestJson<AgentRun>(`/api/v1/runs/${id}`),
+    requestJson<RunStep[]>(`/api/v1/runs/${id}/steps`),
+  ]);
+  return { data: { run, steps }, demo: false };
 }
 
 export async function triggerManualRun(
@@ -429,32 +406,14 @@ export async function triggerManualRun(
   });
 }
 
-export async function approveRunWrite(
-  runId: string,
-  githubUserToken: string
-): Promise<void> {
-  await requestJson<void>(`/api/v1/runs/${runId}/approve`, {
-    method: "POST",
-    body: JSON.stringify({ github_user_token: githubUserToken }),
-  });
-}
-
 export async function fetchRepos(): Promise<ApiResult<Repository[]>> {
-  try {
-    const data = await requestJson<Repository[]>("/api/v1/repos");
-    return { data, demo: false };
-  } catch (err) {
-    return { data: DEMO_REPOS, demo: true, error: String(err) };
-  }
+  const data = await requestJson<Repository[]>("/api/v1/repos");
+  return { data, demo: false };
 }
 
 export async function fetchRepoPolicy(repoId: string): Promise<ApiResult<RepoPolicy>> {
-  try {
-    const data = await requestJson<RepoPolicy>(`/api/v1/repos/${repoId}/policy`);
-    return { data, demo: false };
-  } catch (err) {
-    return { data: DEMO_POLICY, demo: true, error: String(err) };
-  }
+  const data = await requestJson<RepoPolicy>(`/api/v1/repos/${repoId}/policy`);
+  return { data, demo: false };
 }
 
 export async function saveRepoPolicy(
@@ -468,12 +427,8 @@ export async function saveRepoPolicy(
 }
 
 export async function fetchPlans(): Promise<ApiResult<PlanItem[]>> {
-  try {
-    const data = await requestJson<PlanItem[]>("/api/v1/plans");
-    return { data, demo: false };
-  } catch (err) {
-    return { data: DEMO_PLANS, demo: true, error: String(err) };
-  }
+  const data = await requestJson<PlanItem[]>("/api/v1/plans");
+  return { data, demo: false };
 }
 
 export async function createPlanItem(
@@ -496,25 +451,17 @@ export async function updatePlanItem(
 }
 
 export async function fetchUsage(): Promise<ApiResult<UsageView>> {
-  try {
-    const data = await requestJson<UsageView>("/api/v1/usage");
-    return { data, demo: false };
-  } catch (err) {
-    return { data: DEMO_USAGE, demo: true, error: String(err) };
-  }
+  const data = await requestJson<UsageView>("/api/v1/usage");
+  return { data, demo: false };
 }
 
 export async function fetchBillingPlans(): Promise<
   ApiResult<Record<Plan, Entitlements>>
 > {
-  try {
-    const data = await requestJson<Record<Plan, Entitlements>>(
-      "/api/v1/billing/plans"
-    );
-    return { data, demo: false };
-  } catch (err) {
-    return { data: DEMO_PLANS_CATALOG, demo: true, error: String(err) };
-  }
+  const data = await requestJson<Record<Plan, Entitlements>>(
+    "/api/v1/billing/plans"
+  );
+  return { data, demo: false };
 }
 
 export async function startCheckout(
@@ -883,6 +830,112 @@ export async function deleteMobilePushToken(params: {
   if (params.id) qs.set("id", params.id);
   if (params.token) qs.set("token", params.token);
   return requestJson<{ deleted: number }>(`/api/v1/mobile/push-tokens?${qs.toString()}`, {
+    method: "DELETE",
+  });
+}
+
+// --- Password Reset ---
+
+export async function forgotPassword(
+  email: string
+): Promise<{ status: string; message: string }> {
+  return requestJson<{ status: string; message: string }>(
+    "/api/v1/auth/forgot-password",
+    {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }
+  );
+}
+
+export async function resetPassword(
+  token: string,
+  new_password: string
+): Promise<{ status: string }> {
+  return requestJson<{ status: string }>("/api/v1/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password }),
+  });
+}
+
+// --- Team Members & Invites (RBAC) ---
+
+export type TeamRole = "owner" | "maintainer" | "viewer";
+
+export interface TeamMemberDTO {
+  user_id: string;
+  email: string;
+  name: string;
+  github_login?: string | null;
+  avatar_url?: string | null;
+  role: TeamRole | string;
+}
+
+export interface WorkspaceInviteDTO {
+  id: string;
+  email?: string | null;
+  role: TeamRole | string;
+  created_by_email: string;
+  expires_at: string;
+  accepted_at?: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+  invite_url?: string | null;
+}
+
+export interface TeamMembersResponseDTO {
+  members: TeamMemberDTO[];
+  invites: WorkspaceInviteDTO[];
+}
+
+export interface AcceptInviteResponseDTO {
+  status: string;
+  tenant_id: string;
+  tenant_slug: string;
+  role: string;
+}
+
+export async function fetchTeamMembers(): Promise<TeamMembersResponseDTO> {
+  return requestJson<TeamMembersResponseDTO>("/api/v1/team/members");
+}
+
+export async function createTeamInvite(payload: {
+  email?: string | null;
+  role: TeamRole;
+}): Promise<WorkspaceInviteDTO> {
+  return requestJson<WorkspaceInviteDTO>("/api/v1/team/invites", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function revokeTeamInvite(inviteId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/team/invites/${inviteId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function acceptTeamInvite(
+  token: string
+): Promise<AcceptInviteResponseDTO> {
+  return requestJson<AcceptInviteResponseDTO>(
+    `/api/v1/team/invites/${encodeURIComponent(token)}/accept`,
+    { method: "POST" }
+  );
+}
+
+export async function updateTeamMemberRole(
+  userId: string,
+  role: TeamRole
+): Promise<TeamMemberDTO> {
+  return requestJson<TeamMemberDTO>(`/api/v1/team/members/${userId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export async function removeTeamMember(userId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/team/members/${userId}`, {
     method: "DELETE",
   });
 }

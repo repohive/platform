@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, OptionsSelect } from "@repohive/ui-components";
+import { Button, Select } from "@repohive/ui-components";
 import { adminApi, plans, type AdminTenant, type TenantPatch } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth";
 import type { Plan } from "@/lib/demo-data";
@@ -48,17 +48,14 @@ export function TenantActions({ tenant, onSaved }: { tenant: AdminTenant; onSave
         >
           <label className="admin-field">
             Plan override
-            <OptionsSelect
-              optionCount={plans.length}
-              emptyLabel="No plans available"
-              className="rh-input"
+            <Select
+              aria-label="Plan override"
+              emptyMessage="No plans available"
+              fullWidth
               value={plan}
-              onChange={(e) => setPlan(e.target.value as Plan)}
-            >
-              {plans.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </OptionsSelect>
+              onValueChange={(v) => { if (v) setPlan(v as Plan); }}
+              options={plans.map((option) => ({ value: option, label: option }))}
+            />
           </label>
         </ActionDialog>
       )}

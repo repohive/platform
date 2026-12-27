@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, OptionsSelect } from "@repohive/ui-components";
+import { Button, Select } from "@repohive/ui-components";
 import Link from "next/link";
 import { Play, RefreshCw, ShieldAlert } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
@@ -21,7 +21,7 @@ export default function OverviewPage() {
   const [runs, setRuns] = useState<AgentRun[]>([]);
   const [repos, setRepos] = useState<Repository[]>([]);
   const [usage, setUsage] = useState<UsageView | null>(null);
-  const [demo, setDemo] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("");
   const [agentFilter, setAgentFilter] = useState("");
   const [loading, setLoading] = useState(true);
@@ -33,22 +33,27 @@ export default function OverviewPage() {
 
   async function load() {
     setLoading(true);
-    const [runsRes, reposRes, usageRes] = await Promise.all([
-      fetchRuns({
-        status: statusFilter || undefined,
-        agent: agentFilter || undefined,
-      }),
-      fetchRepos(),
-      fetchUsage(),
-    ]);
-    setRuns(runsRes.data);
-    setRepos(reposRes.data);
-    setUsage(usageRes.data);
-    setDemo(runsRes.demo || reposRes.demo || usageRes.demo);
-    setTriggerRepo((current) =>
-      reposRes.data.some((repo) => repo.id === current) ? current : reposRes.data[0]?.id ?? ""
-    );
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const [runsRes, reposRes, usageRes] = await Promise.all([
+        fetchRuns({
+          status: statusFilter || undefined,
+          agent: agentFilter || undefined,
+        }),
+        fetchRepos(),
+        fetchUsage(),
+      ]);
+      setRuns(runsRes.data);
+      setRepos(reposRes.data);
+      setUsage(usageRes.data);
+      setTriggerRepo((current) =>
+        reposRes.data.some((repo) => repo.id === current) ? current : reposRes.data[0]?.id ?? ""
+      );
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load agent runs.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -89,7 +94,16 @@ export default function OverviewPage() {
   }
 
   return (
-    <Shell demo={demo}>
+    <Shell>
+      {loadError && (
+        <div role="alert" className="mb-4 px-4 py-3 rounded-lg border border-accent/40 bg-accent/10 text-sm flex flex-wrap items-center justify-between gap-3">
+          <span><strong>API error:</strong> {loadError}</span>
+          <Button size="sm" variant="secondary" type="button" onClick={() => void load()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Agent Runs</h1>
@@ -127,37 +141,28 @@ export default function OverviewPage() {
         >
           <div>
             <label htmlFor="trigger-repo" className="block text-xs text-muted mb-1">Repository</label>
-            <OptionsSelect
-              optionCount={repos.length}
-              emptyLabel={loading ? "Loading repositories…" : "No repositories connected yet"}
+            <Select
               id="trigger-repo"
-              value={triggerRepo}
-              onChange={(e) => setTriggerRepo(e.target.value)}
-              className="rh-input rh-width-full"
-            >
-              {repos.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.full_name}
-                </option>
-              ))}
-            </OptionsSelect>
+              aria-label="Repository"
+              placeholder={loading ? "Loading repositories…" : "Choose repository"}
+              emptyMessage={loading ? "Loading repositories…" : "No repositories connected yet"}
+              fullWidth
+              value={triggerRepo || null}
+              onValueChange={(v) => setTriggerRepo(v ?? "")}
+              options={repos.map((r) => ({ value: r.id, label: r.full_name }))}
+            />
           </div>
           <div>
             <label htmlFor="trigger-agent" className="block text-xs text-muted mb-1">Agent</label>
-            <OptionsSelect
-              optionCount={ALL_AGENTS.length}
-              emptyLabel="No agents available"
+            <Select
               id="trigger-agent"
+              aria-label="Agent"
+              emptyMessage="No agents available"
+              fullWidth
               value={triggerAgent}
-              onChange={(e) => setTriggerAgent(e.target.value as AgentName)}
-              className="rh-input rh-width-full"
-            >
-              {ALL_AGENTS.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </OptionsSelect>
+              onValueChange={(v) => { if (v) setTriggerAgent(v as AgentName); }}
+              options={ALL_AGENTS.map((a) => ({ value: a, label: a }))}
+            />
           </div>
           <div>
             <label className="block text-xs text-muted mb-1">Task / Prompt</label>
@@ -194,35 +199,23 @@ export default function OverviewPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-3 mb-4">
-        <OptionsSelect
-          optionCount={STATUSES.length}
-          emptyLabel="No statuses available"
+        <Select
           aria-label="Filter by status"
+          emptyMessage="No statuses available"
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
-        >
-          {STATUSES.map((s) => (
-            <option key={s || "all"} value={s}>
-              {s || "All Statuses"}
-            </option>
-          ))}
-        </OptionsSelect>
-        <OptionsSelect
-          optionCount={ALL_AGENTS.length}
-          emptyLabel="No agents available"
+          onValueChange={(v) => setStatusFilter(v ?? "")}
+          options={STATUSES.map((s) => ({ value: s, label: s || "All Statuses" }))}
+        />
+        <Select
           aria-label="Filter by agent"
+          emptyMessage="No agents available"
           value={agentFilter}
-          onChange={(e) => setAgentFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg bg-surface border border-line text-sm"
-        >
-          <option value="">All Agents</option>
-          {ALL_AGENTS.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </OptionsSelect>
+          onValueChange={(v) => setAgentFilter(v ?? "")}
+          options={[
+            { value: "", label: "All Agents" },
+            ...ALL_AGENTS.map((a) => ({ value: a, label: a })),
+          ]}
+        />
       </div>
 
       <div className="rh-card rh-overflow-hidden">

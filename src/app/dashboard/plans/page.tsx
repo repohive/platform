@@ -16,18 +16,25 @@ const COLUMNS: Array<{ key: "pending" | "approved" | "done" | "canceled"; label:
 export default function PlansPage() {
   const [items, setItems] = useState<PlanItem[]>([]);
   const [repos, setRepos] = useState<Repository[]>([]);
-  const [demo, setDemo] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [keyInput, setKeyInput] = useState("RS-04");
   const [titleInput, setTitleInput] = useState("");
   const [scopeInput, setScopeInput] = useState("packages/**");
   const [msg, setMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    void Promise.all([fetchPlans(), fetchRepos()]).then(([p, r]) => {
+  async function loadBoard() {
+    setLoadError(null);
+    try {
+      const [p, r] = await Promise.all([fetchPlans(), fetchRepos()]);
       setItems(p.data);
       setRepos(r.data);
-      setDemo(p.demo || r.demo);
-    });
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load plan board.");
+    }
+  }
+
+  useEffect(() => {
+    void loadBoard();
   }, []);
 
   async function handleCreate(e: React.FormEvent) {
@@ -59,13 +66,21 @@ export default function PlansPage() {
     try {
       const updated = await updatePlanItem(item.id, { status });
       setItems((prev) => prev.map((x) => (x.id === item.id ? updated : x)));
-    } catch {
-      setItems((prev) => prev.map((x) => (x.id === item.id ? { ...x, status } : x)));
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : "Could not update plan item status.");
     }
   }
 
   return (
-    <Shell demo={demo}>
+    <Shell>
+      {loadError && (
+        <div role="alert" className="mb-4 px-4 py-3 rounded-lg border border-accent/40 bg-accent/10 text-sm flex flex-wrap items-center justify-between gap-3">
+          <span><strong>API error:</strong> {loadError}</span>
+          <Button size="sm" variant="secondary" type="button" onClick={() => void loadBoard()}>
+            Retry
+          </Button>
+        </div>
+      )}
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Plan &amp; Build Board</h1>
         <p className="text-sm text-muted mt-1">

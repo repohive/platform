@@ -160,9 +160,16 @@ function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referen
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="login-password" className="block text-sm font-medium text-ink">
-              Password
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="login-password" className="block text-sm font-medium text-ink">
+                Password
+              </label>
+              {!adminHost && (
+                <Link href="/forgot-password" className="text-xs text-accent hover:underline">
+                  Forgot password?
+                </Link>
+              )}
+            </div>
             <input
               id="login-password"
               type="password"

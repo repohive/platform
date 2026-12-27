@@ -15,6 +15,7 @@ import {
   ScrollText,
   Settings,
   Shield,
+  Users,
   Wand2,
 } from "lucide-react";
 import { AuthGuard, useAuth } from "@/lib/auth";
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/approvals", label: "Approvals", icon: CheckSquare },
   { href: "/dashboard/rollbacks", label: "Rollbacks", icon: RotateCcw },
   { href: "/dashboard/plans", label: "Plans", icon: KanbanSquare },
+  { href: "/dashboard/team", label: "Team", icon: Users },
   { href: "/dashboard/billing", label: "Billing & Beta", icon: CreditCard },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];

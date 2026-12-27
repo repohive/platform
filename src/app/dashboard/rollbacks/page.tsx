@@ -49,10 +49,18 @@ export default function RollbacksPage() {
     setError(null);
     setNotice(null);
     try {
-      const updated = await executeRollback(confirmReceipt.id, { reason });
+      const strategy =
+        confirmReceipt.action_type === "pr_merged"
+          ? "revert_merged_pr"
+          : confirmReceipt.action_type === "policy_updated"
+            ? "restore_policy"
+            : "close_pr_delete_branch";
+      const updated = await executeRollback(confirmReceipt.id, { strategy, reason });
       setReceipts((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setNotice(
-        `Rolled back ${updated.repo_full_name} PR #${updated.pr_number ?? "—"} cleanly.`
+        updated.rollback_pr_url
+          ? `Rollback complete for ${updated.repo_full_name}. Revert PR ready.`
+          : `Rolled back ${updated.repo_full_name}${updated.pr_number ? ` PR #${updated.pr_number}` : ""} cleanly.`
       );
       setConfirmReceipt(null);
     } catch (err) {
@@ -226,7 +234,7 @@ export default function RollbacksPage() {
             <p className="text-sm text-muted">
               You are rolling back{" "}
               <strong className="font-mono text-ink">
-                {confirmReceipt.repo_full_name} #{confirmReceipt.pr_number}
+                {confirmReceipt.repo_full_name}{confirmReceipt.pr_number ? ` #${confirmReceipt.pr_number}` : ""}
               </strong>{" "}
               ({confirmReceipt.action_type}). This action is logged to the workspace audit trail.
             </p>

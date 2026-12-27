@@ -4,7 +4,7 @@ import { useToastState } from "@/components/ToastScope";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, OptionsSelect, useToast } from "@repohive/ui-components";
+import { Button, Select, useToast } from "@repohive/ui-components";
 import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import {
   privateRepositoryPlanRequired, readRepositoryWorkspace, repositoryActivationHold, repositoryFact,
@@ -789,35 +789,39 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="llm-model" className="block text-sm font-medium">Default model</label>
-              <OptionsSelect
-                optionCount={4}
-                emptyLabel="No models available"
+              <Select
                 id="llm-model"
+                aria-label="Default model"
+                emptyMessage="No models available"
+                fullWidth
                 value={defaultModel}
-                onChange={(e) => setDefaultModel(e.target.value)}
-                className="rh-input rh-width-full rh-font-mono"
-              >
-                <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
-                <option value="openai/gpt-4o">openai/gpt-4o</option>
-                <option value="anthropic/claude-3-5-sonnet">anthropic/claude-3-5-sonnet</option>
-                <option value="openrouter/anthropic/claude-3.5-sonnet">openrouter/anthropic/claude-3.5-sonnet</option>
-              </OptionsSelect>
+                onValueChange={(v) => { if (v) setDefaultModel(v); }}
+                options={[
+                  { value: "openai/gpt-4o-mini", label: "openai/gpt-4o-mini" },
+                  { value: "openai/gpt-4o", label: "openai/gpt-4o" },
+                  { value: "anthropic/claude-3-5-sonnet", label: "anthropic/claude-3-5-sonnet" },
+                  { value: "openrouter/anthropic/claude-3.5-sonnet", label: "openrouter/anthropic/claude-3.5-sonnet" },
+                ]}
+              />
             </div>
             <div className="space-y-1.5">
               <label htmlFor="test-provider" className="block text-sm font-medium">Verify provider</label>
               <div className="flex flex-col min-[400px]:flex-row gap-2">
-                <OptionsSelect
-                  optionCount={3}
-                  emptyLabel="No providers available"
+                <Select
                   id="test-provider"
+                  aria-label="Verify provider"
+                  emptyMessage="No providers available"
+                  size="lg"
+                  fullWidth
+                  className="min-[400px]:flex-1"
                   value={testProvider}
-                  onChange={(e) => setTestProvider(e.target.value as typeof testProvider)}
-                  className="rh-input rh-width-full rh-min-width-0 rh-input-lg min-[400px]:flex-1"
-                >
-                  <option value="openai">OpenAI</option>
-                  <option value="anthropic">Anthropic</option>
-                  <option value="openrouter">OpenRouter</option>
-                </OptionsSelect>
+                  onValueChange={(v) => { if (v) setTestProvider(v as typeof testProvider); }}
+                  options={[
+                    { value: "openai", label: "OpenAI" },
+                    { value: "anthropic", label: "Anthropic" },
+                    { value: "openrouter", label: "OpenRouter" },
+                  ]}
+                />
                 <Button
                   variant="secondary"
                   className="min-h-11 whitespace-nowrap w-full sm:w-auto shrink-0 min-[400px]:w-auto"
@@ -923,26 +927,34 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
               <label htmlFor="select-repo" className="block text-sm font-medium">
                 Target repository
               </label>
-              <OptionsSelect
-                optionCount={repos.length}
-                emptyLabel={connectionLoading ? "Loading repositories…" : inventoryUnavailable
-                  ? "Repositories unavailable" : "No repositories discovered yet"}
+              <Select
                 id="select-repo"
+                aria-label="Target repository"
+                placeholder="Choose a repository"
+                emptyMessage={connectionLoading ? "Loading repositories…" : inventoryUnavailable
+                  ? "Repositories unavailable" : "No repositories discovered yet"}
                 disabled={connectionLoading || inventoryUnavailable}
-                value={selectedRepoId}
-                onChange={(e) => { setSelectedRepoId(e.target.value); clearPreview(); }}
-                className="rh-input rh-width-full rh-font-mono"
-              >
-                <option value="">Choose a repository</option>
-                {orderedRepos.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.full_name} · {r.is_private ? "private" : "public"} · {!r.enabled ? "Not activated" : !liveInstallations.has(r.installation_id)
-                      ? "Activated · GitHub access unavailable" : r.paused ? "Paused" : "Activated"}
-                    {!r.enabled && snapshot && repositoryHoldLabel(repositoryActivationHold(snapshot, r))
-                      ? ` · ${repositoryHoldLabel(repositoryActivationHold(snapshot, r))}` : ""}
-                  </option>
-                ))}
-              </OptionsSelect>
+                fullWidth
+                searchable={orderedRepos.length > 6}
+                value={selectedRepoId || null}
+                onValueChange={(v) => { setSelectedRepoId(v ?? ""); clearPreview(); }}
+                options={orderedRepos.map((r) => ({
+                  value: r.id,
+                  label: `${r.full_name} · ${r.is_private ? "private" : "public"} · ${
+                    !r.enabled
+                      ? "Not activated"
+                      : !liveInstallations.has(r.installation_id)
+                        ? "Activated · GitHub access unavailable"
+                        : r.paused
+                          ? "Paused"
+                          : "Activated"
+                  }${
+                    !r.enabled && snapshot && repositoryHoldLabel(repositoryActivationHold(snapshot, r))
+                      ? ` · ${repositoryHoldLabel(repositoryActivationHold(snapshot, r))}`
+                      : ""
+                  }`,
+                }))}
+              />
               {inventoryUnavailable && <p role="alert" className="text-sm text-accent-deep">
                 Could not load GitHub repositories.{" "}
                 <Button variant="link" type="button" onClick={() => void refreshConnection()}>Retry</Button>

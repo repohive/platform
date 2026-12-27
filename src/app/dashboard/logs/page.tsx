@@ -24,7 +24,7 @@ import {
   type WebhookDeliveryDTO,
 } from "@/lib/api";
 import { FeatureGate, useEntitlements } from "@/components/FeatureGate";
-import { OptionsSelect, Button } from "@repohive/ui-components";
+import { Select, Button } from "@repohive/ui-components";
 
 type LogsTab = "runs" | "webhooks" | "audit";
 
@@ -226,34 +226,34 @@ export default function LogsPage() {
                 className="rh-input rh-width-full rh-padding-left-32"
               />
             </div>
-            <OptionsSelect
-              optionCount={7}
-              emptyLabel="No agents available"
+            <Select
+              aria-label="Filter by agent"
+              emptyMessage="No agents available"
               value={agent}
-              onChange={(e) => setAgent(e.target.value)}
-              className="rh-input"
-            >
-              <option value="">All agents</option>
-              <option value="triage">triage</option>
-              <option value="fix">fix</option>
-              <option value="review">review</option>
-              <option value="rebase">rebase</option>
-              <option value="bump_deps">bump_deps</option>
-              <option value="plan">plan</option>
-              <option value="build">build</option>
-            </OptionsSelect>
-            <OptionsSelect
-              optionCount={3}
-              emptyLabel="No levels available"
+              onValueChange={(v) => setAgent(v ?? "")}
+              options={[
+                { value: "", label: "All agents" },
+                { value: "triage", label: "triage" },
+                { value: "fix", label: "fix" },
+                { value: "review", label: "review" },
+                { value: "rebase", label: "rebase" },
+                { value: "bump_deps", label: "bump_deps" },
+                { value: "plan", label: "plan" },
+                { value: "build", label: "build" },
+              ]}
+            />
+            <Select
+              aria-label="Filter by level"
+              emptyMessage="No levels available"
               value={level}
-              onChange={(e) => setLevel(e.target.value)}
-              className="rh-input"
-            >
-              <option value="">All levels</option>
-              <option value="INFO">INFO</option>
-              <option value="WARN">WARN</option>
-              <option value="ERROR">ERROR</option>
-            </OptionsSelect>
+              onValueChange={(v) => setLevel(v ?? "")}
+              options={[
+                { value: "", label: "All levels" },
+                { value: "INFO", label: "INFO" },
+                { value: "WARN", label: "WARN" },
+                { value: "ERROR", label: "ERROR" },
+              ]}
+            />
           </div>
 
           <div className="rounded-xl border border-line bg-panel text-panel-fg overflow-hidden">

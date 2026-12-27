@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, CheckCircle2, Share2, ShieldCheck, Terminal } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  RefreshCw,
+  Share2,
+  ShieldCheck,
+  Terminal,
+  XCircle,
+} from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
-import { approveRunWrite, fetchRunDetail } from "@/lib/api";
+import { useToastState } from "@/components/ToastScope";
+import { decideApproval, fetchRunDetail } from "@/lib/api";
 import { shareItem, triggerHaptic } from "@/lib/mobile-bridge";
 import type { AgentRun, RunStep } from "@/lib/demo-data";
 import { Button } from "@repohive/ui-components";
@@ -15,33 +25,61 @@ export default function RunDetailPage() {
   const runId = params.id;
   const [run, setRun] = useState<AgentRun | null>(null);
   const [steps, setSteps] = useState<RunStep[]>([]);
-  const [demo, setDemo] = useState(false);
-  const [token, setToken] = useState("");
-  const [approveMsg, setApproveMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [shareLabel, setShareLabel] = useState<string | null>(null);
+  const [, setNotice] = useToastState("success");
+  const [, setError] = useToastState("danger");
 
-  useEffect(() => {
-    void fetchRunDetail(runId).then((res) => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await fetchRunDetail(runId);
       setRun(res.data.run);
       setSteps(res.data.steps);
-      setDemo(res.demo);
-    });
+    } catch (err) {
+      setRun(null);
+      setSteps([]);
+      setLoadError(err instanceof Error ? err.message : "Failed to load run details.");
+    } finally {
+      setLoading(false);
+    }
   }, [runId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const verifyStep = steps.find((s) => s.kind === "run_verify_commands" || s.seq === 101);
 
-  async function handleApprove(e: React.FormEvent) {
-    e.preventDefault();
-    if (!run || !token.trim()) return;
-    setApproveMsg(null);
+  async function handleDecision(decision: "approve" | "reject") {
+    if (!run) return;
+    setDeciding(decision);
+    setNotice(null);
+    setError(null);
     try {
-      await approveRunWrite(run.id, token.trim());
+      const updated = await decideApproval(run.id, decision, note.trim());
       triggerHaptic("success");
-      setApproveMsg("Maintainer approval signal sent to Temporal workflow.");
-      setToken("");
+      setNote("");
+      setNotice(
+        decision === "approve"
+          ? "Approval recorded and signaled to the workflow. GitHub writes will resume shortly."
+          : "Run write gate rejected and workflow canceled."
+      );
+      setRun((prev) => (prev ? { ...prev, status: updated.status as AgentRun["status"] } : prev));
+      void load();
     } catch (err) {
       triggerHaptic("error");
-      setApproveMsg(`Approval failed: ${String(err)}`);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not submit decision. Confirm your signed-in GitHub account has maintainer access."
+      );
+    } finally {
+      setDeciding(null);
     }
   }
 
@@ -65,7 +103,7 @@ export default function RunDetailPage() {
   }
 
   return (
-    <Shell demo={demo}>
+    <Shell>
       <Link
         href="/dashboard/runs"
         className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4"
@@ -74,9 +112,23 @@ export default function RunDetailPage() {
         Back to Agent Runs
       </Link>
 
-      {!run ? (
+      {loading ? (
         <div className="p-8 rounded-xl border border-line bg-surface text-sm text-muted">
           Loading run details...
+        </div>
+      ) : loadError || !run ? (
+        <div
+          role="alert"
+          className="p-6 rounded-xl border border-accent/40 bg-accent/10 flex flex-wrap items-center justify-between gap-4"
+        >
+          <div className="text-sm text-ink">
+            <strong>Could not load run details.</strong>{" "}
+            <span className="text-muted">{loadError ?? "Run not found."}</span>
+          </div>
+          <Button size="sm" variant="secondary" type="button" onClick={() => void load()}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </Button>
         </div>
       ) : (
         <div className="space-y-6">
@@ -101,11 +153,7 @@ export default function RunDetailPage() {
             </div>
 
             <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
-              <Button
-                size="sm"
-                type="button"
-                onClick={() => void handleShare()}
-              >
+              <Button size="sm" type="button" onClick={() => void handleShare()}>
                 {shareLabel ? (
                   <Check className="h-3.5 w-3.5 text-ok" />
                 ) : (
@@ -116,34 +164,48 @@ export default function RunDetailPage() {
             </div>
 
             {run.status === "VERIFYING" && (
-              <form
-                onSubmit={handleApprove}
-                className="flex flex-wrap items-center gap-2 bg-amber-500/10 border border-amber-500/30 p-3 rounded-lg"
-              >
-                <ShieldCheck className="h-4 w-4 text-warn" />
-                <input
-                  type="password"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  placeholder="GitHub maintainer token"
-                  className="rh-input rh-input-sm rh-font-mono"
-                />
-                <Button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                >
-                  Approve Write Gate
-                </Button>
-              </form>
+              <div className="w-full mt-2 p-4 rounded-lg border border-warn/30 bg-warn/10 space-y-3">
+                <div className="flex items-start gap-2 text-xs text-ink">
+                  <ShieldCheck className="h-4 w-4 text-warn shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium">Write Approval Gate</p>
+                    <p className="text-muted mt-0.5">
+                      Verified using your signed-in workspace session and GitHub maintainer permissions (no personal access token required).
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Optional review note..."
+                    className="rh-input rh-input-sm flex-1 min-w-[200px]"
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    type="button"
+                    disabled={deciding !== null}
+                    onClick={() => void handleDecision("approve")}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {deciding === "approve" ? "Approving..." : "Approve Write"}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    type="button"
+                    disabled={deciding !== null}
+                    onClick={() => void handleDecision("reject")}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    {deciding === "reject" ? "Rejecting..." : "Reject"}
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
-
-          {approveMsg && (
-            <div className="px-4 py-2.5 rounded-lg border border-ok/30 bg-ok/10 text-sm text-ok-hover">
-              {approveMsg}
-            </div>
-          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="rh-card rh-card-padding-lg">
@@ -152,10 +214,7 @@ export default function RunDetailPage() {
               </h2>
               <ol className="space-y-3">
                 {steps.map((step) => (
-                  <li
-                    key={step.id}
-                    className="p-3.5 rounded-lg border border-line bg-paper"
-                  >
+                  <li key={step.id} className="p-3.5 rounded-lg border border-line bg-paper">
                     <div className="rh-display-flex-row rh-items-center rh-justify-between">
                       <div className="rh-display-flex-row rh-items-center rh-gap-8">
                         <CheckCircle2 className="h-4 w-4 text-ok" />
