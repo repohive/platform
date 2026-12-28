@@ -12,7 +12,7 @@ export function PublicHeader({ adminHost = false }: { adminHost?: boolean }) {
           <span className="font-semibold tracking-tight text-ink text-[15px]">
             RepoHive
           </span>
-          <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-stone text-muted border border-line">
+          <span className="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-stone text-muted border border-line">
             {adminHost ? "Super-Admin" : "platform"}
           </span>
         </a>

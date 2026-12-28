@@ -61,3 +61,136 @@ code, pre, .font-mono {
 .skip-link:focus {
   top: 0.75rem;
 }
+
+/* Split-panel auth stage for /login and /signup. */
+.auth-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.auth-banner {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--rh-line);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--rh-accent) 9%, transparent), transparent 60%),
+    var(--rh-stone);
+}
+
+.auth-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--rh-line-strong) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--rh-line-strong) 55%, transparent) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(ellipse at 30% 40%, black 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse at 30% 40%, black 20%, transparent 78%);
+  pointer-events: none;
+}
+
+.auth-copy-stack {
+  display: grid;
+}
+.auth-copy {
+  grid-area: 1 / 1;
+  transition: opacity 320ms ease, transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.auth-copy[data-active="false"] {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.auth-telemetry {
+  width: 100%;
+  max-width: 24rem;
+}
+
+.auth-forms {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem 1.25rem 3.5rem;
+  background: var(--rh-paper);
+}
+.auth-form-inner {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.auth-stage[data-mode="signup"] .auth-banner { order: 2; border-bottom: 0; border-top: 1px solid var(--rh-line); }
+.auth-stage[data-mode="signup"] .auth-forms { order: 1; }
+
+.auth-stage[data-swapped="true"] .auth-form-swap {
+  animation: auth-form-in 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes auth-form-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Mobile banner is compact: copy and card only. */
+@media (max-width: 1023.98px) {
+  .auth-banner > div:last-child { padding: 1.75rem 1.25rem; gap: 1.5rem; }
+  .auth-banner > div:last-child > a { display: none; }
+  .auth-banner .font-display { font-size: 1.75rem; }
+  .auth-telemetry { max-width: none; }
+}
+
+@media (min-width: 1024px) {
+  .auth-stage {
+    display: block;
+    min-height: calc(100dvh - 4rem);
+  }
+  .auth-banner,
+  .auth-forms {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 50%;
+    order: 0;
+  }
+  .auth-banner {
+    border-bottom: 0;
+    border-top: 0;
+    z-index: 2;
+  }
+  .auth-forms {
+    z-index: 1;
+    overflow-y: auto;
+    padding: 3rem 2.5rem;
+  }
+  .auth-stage[data-mode="signup"] .auth-banner { border-top: 0; }
+  .auth-stage[data-mode="login"] .auth-banner { transform: translate3d(0, 0, 0); border-right: 1px solid var(--rh-line); }
+  .auth-stage[data-mode="signup"] .auth-banner { transform: translate3d(100%, 0, 0); border-left: 1px solid var(--rh-line); }
+  .auth-stage[data-mode="login"] .auth-forms { transform: translate3d(100%, 0, 0); }
+  .auth-stage[data-mode="signup"] .auth-forms { transform: translate3d(0, 0, 0); }
+
+  .auth-stage[data-ready="true"] .auth-banner,
+  .auth-stage[data-ready="true"] .auth-forms {
+    transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .auth-stage[data-swapped="true"] .auth-form-swap {
+    animation-name: auth-form-slide-in;
+  }
+  @keyframes auth-form-slide-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-banner,
+  .auth-forms,
+  .auth-copy {
+    transition: none !important;
+  }
+  .auth-form-swap {
+    animation: none !important;
+  }
+}

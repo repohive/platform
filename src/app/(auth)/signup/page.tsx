@@ -1,16 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Github } from "lucide-react";
-import { PublicHeader } from "@/components/PublicHeader";
 import { authSignup, getGithubOAuthStartUrl } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME, beginWorkspaceAuthAction } from "@/lib/return-path";
 import { PLAN_HINT_LABELS, parsePlanHint, postSignupDestination, type PlanHint } from "@/lib/billing-plan";
 import { Button, useToast } from "@repohive/ui-components";
 import { ToastScope } from "@/components/ToastScope";
+import { AuthSwitchLink } from "../AuthSwitchLink";
 
 function SignupForm() {
   const router = useRouter();
@@ -107,10 +106,7 @@ function SignupForm() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-paper text-ink">
-      <PublicHeader />
-      <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-6 py-16">
-        <div className="mx-auto max-w-md w-full space-y-6">
+    <div className="mx-auto max-w-md w-full space-y-6">
           <div className="space-y-2">
             <h1 className="font-display text-4xl text-ink">Create your workspace</h1>
             <p className="text-sm text-muted">
@@ -219,12 +215,10 @@ function SignupForm() {
 
           <p className="text-center text-sm text-muted">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-accent hover:underline">
+            <AuthSwitchLink to="/login" className="font-medium text-accent hover:underline">
               Sign in
-            </Link>
+            </AuthSwitchLink>
           </p>
-        </div>
-      </main>
     </div>
   );
 }

@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Github } from "lucide-react";
-import { PublicHeader } from "@/components/PublicHeader";
 import { authLogin, getGithubOAuthStartUrl, startSamlSsoByEmail } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME, beginWorkspaceAuthAction, isReferencePagePath, workspaceReturnParam } from "@/lib/return-path";
 import { adminReturnPath } from "@/lib/host";
 import { Button, useToast } from "@repohive/ui-components";
 import { ToastScope } from "@/components/ToastScope";
+import { AuthSwitchLink } from "../AuthSwitchLink";
 
 function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referenceReauth: boolean }) {
   const router = useRouter();
@@ -262,9 +262,9 @@ function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referen
 
       {!adminHost && <p className="text-center text-sm text-muted">
         New to RepoHive?{" "}
-        <Link href="/signup" className="font-medium text-accent hover:underline">
+        <AuthSwitchLink to="/signup" className="font-medium text-accent hover:underline">
           Create a free workspace
-        </Link>
+        </AuthSwitchLink>
       </p>}
     </div>
   );
@@ -276,14 +276,7 @@ export default function LoginScreen({ adminHost, referenceReauth }: {
 }) {
   return (
     <ToastScope>
-    <div className="min-h-screen flex flex-col bg-paper text-ink">
-      <PublicHeader adminHost={adminHost} />
-      <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-6 py-16">
-        <Suspense fallback={<div className="text-sm font-mono text-muted">Loading...</div>}>
-          <LoginForm adminHost={adminHost} referenceReauth={referenceReauth} />
-        </Suspense>
-      </main>
-    </div>
+      <LoginForm adminHost={adminHost} referenceReauth={referenceReauth} />
     </ToastScope>
   );
 }
