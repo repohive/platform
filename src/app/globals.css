@@ -195,103 +195,78 @@ code, pre, .font-mono {
   }
 }
 
-/* Theme toggle: organic glow-wave reveal (View Transitions API). Scoped to
+/* Theme toggle: soft feathered light mask (View Transitions API). Scoped to
    html.theme-transitioning so other view transitions keep their default animation. */
+@property --theme-r {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --theme-r0 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 html.theme-transitioning::view-transition-old(root),
 html.theme-transitioning::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
-/* dark -> light (sunrise): the new Light theme expands outward from the button, on top. */
+/* dark -> light: the new Light theme pours out of the toggle, on top. */
 html.theme-transition-to-light::view-transition-old(root) {
   z-index: 1;
 }
 html.theme-transition-to-light::view-transition-new(root) {
   z-index: 2;
+  -webkit-mask-image: radial-gradient(circle at var(--theme-mx) var(--theme-my), #000 var(--theme-r0), transparent var(--theme-r));
+  mask-image: radial-gradient(circle at var(--theme-mx) var(--theme-my), #000 var(--theme-r0), transparent var(--theme-r));
 }
-/* light -> dark (dusk): the outgoing Light theme stays on top and retreats into the button. */
+/* light -> dark: the outgoing Light theme stays on top and retreats into the toggle. */
 html.theme-transition-to-dark::view-transition-old(root) {
   z-index: 2;
+  -webkit-mask-image: radial-gradient(circle at var(--theme-mx) var(--theme-my), #000 var(--theme-r0), transparent var(--theme-r));
+  mask-image: radial-gradient(circle at var(--theme-mx) var(--theme-my), #000 var(--theme-r0), transparent var(--theme-r));
 }
 html.theme-transition-to-dark::view-transition-new(root) {
   z-index: 1;
 }
-.theme-glow-wave {
+/* Small lamp flare centred on the toggle button, in RepoHive's own palette. */
+.theme-lamp-flare {
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 0;
   border: 0;
+  width: 120px;
+  height: 120px;
   overflow: visible;
-  background: transparent;
   border-radius: 50%;
   pointer-events: none;
   z-index: 9999;
-  transform-origin: center;
-  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  filter: blur(6px);
 }
-/* Soft, wide, feathered luminous curtain hugging the moving wavefront. */
-.theme-glow-wave::before,
-.theme-glow-wave::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
-/* Broad diffused bloom trailing/leading the wavefront. */
-.theme-glow-wave::before {
-  inset: -7%;
-  filter: blur(28px);
-}
-/* Brighter, slightly tighter shimmer right on the wavefront. */
-.theme-glow-wave::after {
-  inset: -2%;
-  filter: blur(10px);
-}
-/* dark -> light: warm-white sunrise curtain. */
-.theme-glow-wave--to-light::before {
+.theme-lamp-flare--to-light {
   background: radial-gradient(
-    ellipse closest-side,
-    rgba(255, 250, 240, 0) 0%,
-    rgba(255, 250, 240, 0) 70%,
-    rgba(255, 244, 224, 0.28) 84%,
-    rgba(255, 255, 255, 0.7) 96%,
-    rgba(255, 236, 200, 0.25) 100%
+    circle closest-side,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.55) 35%,
+    color-mix(in srgb, var(--rh-accent, var(--accent, #c23e1b)) 18%, transparent) 65%,
+    transparent 100%
   );
 }
-.theme-glow-wave--to-light::after {
+.theme-lamp-flare--to-dark {
   background: radial-gradient(
-    ellipse closest-side,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0) 86%,
-    rgba(255, 255, 255, 0.55) 95%,
-    rgba(255, 248, 232, 0.9) 99%,
-    rgba(255, 255, 255, 0) 100%
-  );
-}
-/* light -> dark: dusk curtain, obsidian with a subtle brand-accent glow. */
-.theme-glow-wave--to-dark::before {
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(8, 8, 8, 0) 0%,
-    rgba(8, 8, 8, 0) 68%,
-    rgba(8, 8, 8, 0.35) 82%,
-    color-mix(in srgb, var(--rh-accent, #f0704c) 45%, rgba(8, 8, 8, 0.6)) 95%,
-    rgba(8, 8, 8, 0.2) 100%
-  );
-}
-.theme-glow-wave--to-dark::after {
-  background: radial-gradient(
-    ellipse closest-side,
-    rgba(8, 8, 8, 0) 0%,
-    rgba(8, 8, 8, 0) 86%,
-    color-mix(in srgb, var(--rh-accent, #f0704c) 55%, transparent) 95%,
-    color-mix(in srgb, var(--rh-accent, #f0704c) 80%, #0c0c0b) 99%,
-    rgba(8, 8, 8, 0) 100%
+    circle closest-side,
+    color-mix(in srgb, var(--rh-accent, var(--accent, #c23e1b)) 70%, #ffffff) 0%,
+    color-mix(in srgb, var(--rh-accent, var(--accent, #c23e1b)) 45%, transparent) 40%,
+    color-mix(in srgb, var(--rh-accent, var(--accent, #c23e1b)) 15%, transparent) 70%,
+    transparent 100%
   );
 }
 @media (prefers-reduced-motion: reduce) {
-  .theme-glow-wave {
+  .theme-lamp-flare {
     display: none;
   }
 }
