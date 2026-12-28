@@ -126,9 +126,7 @@ export function AuthStage({ adminHost, children }: { adminHost: boolean; childre
         <aside className="auth-banner" aria-label="About RepoHive">
           <div className="auth-grid" aria-hidden="true" />
           <AuthBannerMesh />
-          <div className="relative z-10 flex h-full flex-col justify-between gap-10 p-8 xl:p-12">
-            {/* The top PublicHeader already carries the RepoHive logo and wordmark. */}
-            <div className="hidden lg:block h-8" aria-hidden="true" />
+          <div className="relative z-10 flex h-full flex-col justify-center gap-10 p-8 xl:p-12">
             <div className="auth-copy-stack">
               <BannerCopy mode="login" active={mode === "login"} adminHost={adminHost} />
               {!adminHost && (["signup", "forgot", "reset"] as Mode[]).map((m) => (
