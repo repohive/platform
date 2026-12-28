@@ -24,7 +24,7 @@ function isAllowedHost(host: string | null): host is string {
   const cleaned = host.trim().toLowerCase();
   if (!/^[a-z0-9.-]+(?::\d+)?$/.test(cleaned)) return false;
   const hostname = cleaned.split(":", 1)[0];
-  if (hostname === "localhost" || hostname === "127.0.0.1") return true;
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname.endsWith(".fixture")) return true;
   if (hostname === "platform.repohive.stashdev.com" || hostname === "admin.repohive.stashdev.com") {
     return true;
   }
