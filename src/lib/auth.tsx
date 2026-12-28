@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       path === "/signup" ||
       path === "/forgot-password" ||
       path === "/reset-password";
-    if (!admin && isPublicAuthPage && !getStoredToken()) {
+    if (isPublicAuthPage && !getStoredToken()) {
       // Server middleware already handles signed-in cookie redirects on /login and /signup;
       // skip anonymous /api/v1/auth/me probe so public auth pages never emit a 401 console error.
       setLoading(false);

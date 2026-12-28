@@ -43,7 +43,7 @@ const nextConfig: NextConfig = {
         destination: "/admin",
       },
       {
-        source: "/:path((?!login$|login/|signup$|signup/|api/|_next/|admin$|admin/).+)",
+        source: "/:path((?!login$|login/|signup$|signup/|api/|_next/|admin$|admin/|icon\.svg$|apple-icon\.png$|opengraph-image\.png$|favicon\.ico$).+)",
         has: [{ type: "host", value: "admin\..+" }],
         destination: "/admin/:path",
       },

@@ -118,7 +118,11 @@ async function adminPage(request: NextRequest, path: string) {
   if (session === "member") {
     // A valid workspace member can be denied on this host. Never revoke
     // the shared session or redirect the denial page back to itself.
-    if (path === "/login") return NextResponse.next({ status: 403 });
+    // Send /login to ?error=forbidden so the denial is visible without a
+    // client /auth/me probe (that probe logs a 401 for anonymous visitors).
+    if (path === "/login" && request.nextUrl.searchParams.get("error") === "forbidden") {
+      return NextResponse.next({ status: 403 });
+    }
     return redirectTo(request, "/login?error=forbidden");
   }
   if (session === "admin" && path === "/login" && isDocumentRequest(request) &&

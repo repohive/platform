@@ -27,3 +27,13 @@ test("RH-15: Rollbacks modal uses native <dialog> with aria-labelledby and htmlF
   assert.equal(rbSrc.includes("id={reasonInputId}"), true);
   assert.equal(rbSrc.includes('role="dialog"'), false);
 });
+
+test("admin host keeps favicon routes and skips anonymous /auth/me on login", () => {
+  const cfgSrc = readFileSync(resolve("next.config.ts"), "utf8");
+  assert.equal(cfgSrc.includes("icon\\.svg$"), true, "admin rewrite must leave /icon.svg on the filesystem route");
+  const authSrc = readFileSync(resolve("src/lib/auth.tsx"), "utf8");
+  assert.equal(authSrc.includes("if (isPublicAuthPage && !getStoredToken())"), true);
+  assert.equal(authSrc.includes("if (!admin && isPublicAuthPage && !getStoredToken())"), false);
+  const mwSrc = readFileSync(resolve("src/middleware.ts"), "utf8");
+  assert.equal(mwSrc.includes('request.nextUrl.searchParams.get("error") === "forbidden"'), true);
+});
