@@ -47,6 +47,27 @@ When Core reports GitHub connected, an LLM configured, and an active repository,
 
 On wide desktops the sticky right rail holds the plan-aware Kill Switch and the three setup statuses. Each status links to its setup step or management page. On smaller screens the same controls appear beneath the main content.
 
+## Console pages
+
+| Route | Purpose |
+| --- | --- |
+| `/login`, `/signup` | Email or GitHub sign-in and registration. `/login` also offers **Sign in with SSO (SAML 2.0)** by work email. |
+| `/forgot-password`, `/reset-password` | Request a password-reset email and choose a new password from the emailed link (`/reset-password?token=...`). |
+| `/invite/[token]` | Accept a workspace invite link and join the workspace with the invited role. |
+| `/dashboard/setup` | Guided Setup Wizard: GitHub App, BYOK LLM key, repositories, and setup pull request. |
+| `/dashboard`, `/dashboard/runs`, `/dashboard/runs/[id]` | Overview, run list, and run detail with steps, logs, and session-verified approve/reject. |
+| `/dashboard/repos` | Active repositories, per-repo pause, and bot configuration. |
+| `/dashboard/logs` | Live log stream (continuous SSE) and GitHub webhook deliveries with 1-click replay. |
+| `/dashboard/approvals` | Human approval queue for writes held by `requireWriteApproval`. |
+| `/dashboard/rollbacks` | Write receipts and 1-click rollback with `close_pr_delete_branch`, `revert_merged_pr`, or `restore_policy`. |
+| `/dashboard/plans` | Plan & Build board. |
+| `/dashboard/alerts` | Slack and Discord incident alert channels, event filters, and test delivery. |
+| `/dashboard/schedules` | Cron maintenance schedules with timezones, enable/disable, and Run Now. |
+| `/dashboard/team` | Workspace members, roles (owner, maintainer, viewer), and invite links. |
+| `/dashboard/billing` | Plan cards, Stripe Checkout and Billing Portal (Cloud), beta program, and entitlements matrix. |
+| `/dashboard/settings` | Tabs for account, GitHub, LLM keys, runtime, **Custom Runner** (per-workspace Docker, ECS, or E2B sandbox driver), **SSO & SCIM** (SAML IdP configuration and SCIM tokens), and danger zone. |
+| `/admin` | Super-admin operator console on the `admin.` host. |
+
 ## Deployment configuration
 
 | Setting | Where | Purpose |
@@ -160,7 +181,7 @@ a host-only Platform cookie is not available to the marketing server.
 3. Trigger bots from GitHub with slash commands such as `/fix` or `/repohive fix` on an issue or pull request.
 4. Operate from `/dashboard`: runs, logs, approvals, rollbacks, the Plan & Build board at `/dashboard/plans`, and plans and entitlements at `/dashboard/billing`.
 
-`/dashboard/billing` shows the plan cards, the beta program, and the live entitlements matrix resolved by Core. In production it has no Stripe checkout or billing-portal button yet, although Core exposes `POST /api/v1/billing/checkout` and `POST /api/v1/billing/portal`. The dev plan switcher appears only when Core runs outside production.
+`/dashboard/billing` shows the plan cards, the beta program, and the live entitlements matrix resolved by Core. On RepoHive Cloud, plan cards start Stripe Checkout through `POST /api/v1/billing/checkout`, and **Manage subscription** opens the Stripe Billing Portal through `POST /api/v1/billing/portal`. On Self-Hosted, Stripe is disabled and the page says so. The dev plan switcher appears only when Core runs outside production.
 
 ## Checks
 
