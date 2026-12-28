@@ -54,7 +54,7 @@ const NAV_ITEMS = [
 
 function DashboardFrame({ children }: { children: React.ReactNode }) {
   // Resolved after mount so the server and client render the same href.
-  const [adminHref, setAdminHref] = useState("https://admin.repohive.stashdev.com/admin");
+  const [adminHref, setAdminHref] = useState("https://admin.repohive.stashdev.com/");
   useEffect(() => {
     setAdminHref(adminConsoleUrl(window.location));
   }, []);

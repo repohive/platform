@@ -13,11 +13,11 @@ import { AuthGuard, useAuth } from "@/lib/auth";
 import "./admin.css";
 
 const navigation = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/tenants", label: "Tenants", icon: Building2 },
-  { href: "/admin/contacts", label: "Support inbox", icon: Inbox },
-  { href: "/admin/runs", label: "Runs", icon: Activity },
-  { href: "/admin/audit", label: "Audit log", icon: ScrollText },
+  { href: "/", label: "Overview", icon: LayoutDashboard },
+  { href: "/tenants", label: "Tenants", icon: Building2 },
+  { href: "/contacts", label: "Support inbox", icon: Inbox },
+  { href: "/runs", label: "Runs", icon: Activity },
+  { href: "/audit", label: "Audit log", icon: ScrollText },
 ];
 
 function AdminFrame({ children }: { children: ReactNode }) {
@@ -55,7 +55,7 @@ function AdminFrame({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-paper text-ink lg:flex">
       <aside className="flex flex-col border-b border-line bg-stone lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-r lg:border-b-0">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <Link href="/admin" className="rh-display-flex-row rh-items-center rh-gap-12">
+          <Link href="/" className="rh-display-flex-row rh-items-center rh-gap-12">
             <BrandMark />
             <span>
               <strong className="block text-sm">RepoHive</strong>
@@ -66,7 +66,9 @@ function AdminFrame({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Administration" className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
           {navigation.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== "/admin" && pathname.startsWith(href + "/"));
+            // The browser URL is the root-level path; tolerate an internal /admin prefix.
+            const current = pathname === "/admin" ? "/" : pathname.startsWith("/admin/") ? pathname.slice("/admin".length) : pathname;
+            const active = href === "/" ? current === "/" : current === href || current.startsWith(href + "/");
             return (
               <Link
                 key={href}

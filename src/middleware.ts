@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAdminHost, isSuperAdmin } from "./lib/host";
+import { adminReturnPath, isAdminHost, isSuperAdmin } from "./lib/host";
 import { referenceHeaders } from "./lib/reference-headers";
 import { referenceAccess } from "./lib/reference-access";
 import {
@@ -71,21 +71,19 @@ function adminLoginPath(request: NextRequest) {
   return "/login?" + new URLSearchParams({ r: pathname + search });
 }
 
-function adminReturnPath(params: URLSearchParams): string {
-  const values = params.getAll("r");
-  if (values.length !== 1) return "/admin";
-  const target = values[0];
-  const path = target.split("?", 1)[0];
-  if (!target || target.length > 8192 || /[\u0000-\u0020\u007f\\#]/.test(target)) return "/admin";
-  if (path !== "/admin" && !path.startsWith("/admin/")) return "/admin";
-  if (path.includes("//") || path.split("/").some(part => part === "." || part === "..")) return "/admin";
-  return target;
+function adminNotFound() {
+  const response = new NextResponse(null, { status: 404 });
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+function isLegacyAdminPath(path: string) {
+  return path === "/admin" || path.startsWith("/admin/");
 }
 
 async function adminPage(request: NextRequest, path: string) {
-  if (path !== "/login" && path !== "/admin" && !path.startsWith("/admin/")) {
-    return redirectTo(request, path === "/signup" ? "/login" : "/admin");
-  }
+  if (path === "/signup") return redirectTo(request, "/login");
   const session = await adminSession(request);
   if (session === "unavailable") {
     return new NextResponse("Unable to verify the operator session. Please retry.", { status: 503 });
@@ -104,9 +102,16 @@ async function adminPage(request: NextRequest, path: string) {
     // Server-side redirect before any operator markup is rendered.
     return redirectTo(request, adminLoginPath(request));
   }
-
-  const denied = path === "/login" && request.nextUrl.searchParams.get("error") === "forbidden";
-  return NextResponse.next(denied ? { status: 403 } : undefined);
+  if (path === "/login") {
+    const denied = request.nextUrl.searchParams.get("error") === "forbidden";
+    return NextResponse.next(denied ? { status: 403 } : undefined);
+  }
+  // Serve the console at root paths: / -> /admin and /<section> ->
+  // /admin/<section>. That internal rewrite is a host-conditioned
+  // next.config rewrite, because a middleware rewrite emits an absolute URL
+  // whose scheme follows x-forwarded-proto and the standalone server then
+  // treats it as an external proxy target behind a TLS-terminating proxy.
+  return NextResponse.next();
 }
 
 export async function middleware(request: NextRequest) {
@@ -139,12 +144,10 @@ export async function middleware(request: NextRequest) {
     url.pathname = path.slice(0, -1);
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
-    if (path === "/admin" || path.startsWith("/admin/")) {
-      // The operator console lives only on the admin.* host. On workspace hosts
-      // the /admin fallback is gone: answer with a clean 404.
-      response = new NextResponse(null, { status: 404 });
-      response.headers.set("Cache-Control", "private, no-store");
-      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    if (isLegacyAdminPath(path)) {
+      // The operator console lives only on the admin.* host, at root paths.
+      // /admin is not served on any host: answer with a clean 404.
+      response = adminNotFound();
     } else if (isWorkspaceAuthEntry(request.method, path)) {
       // A verified cookie session leaves the sign-in forms before they render.
       // Missing, expired, revoked or unverifiable sessions keep the form, so an
@@ -169,6 +172,10 @@ export async function middleware(request: NextRequest) {
   } else if (path.startsWith("/api/")) {
     // An external next.config rewrite drops middleware response headers.
     response = NextResponse.rewrite(new URL(coreUrl + path + request.nextUrl.search));
+  } else if (isLegacyAdminPath(path)) {
+    // The console is served at root paths on this host. Old /admin/* URLs are
+    // not redirected; they answer with a clean 404.
+    response = adminNotFound();
   } else if (path.startsWith("/_next/") || ["/icon.svg", "/apple-icon.png", "/opengraph-image.png", "/favicon.ico"].includes(path)) {
     response = NextResponse.next();
   } else {

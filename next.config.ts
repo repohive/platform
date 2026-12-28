@@ -13,7 +13,25 @@ const nextConfig: NextConfig = {
     return [{ source: "/billing", destination: "/dashboard/billing", permanent: false }];
   },
   async rewrites() {
-    return [
+    return {
+      // beforeFiles: the prerendered / page redirects to /dashboard, so the
+      // admin root rewrite must run before filesystem routes.
+      beforeFiles: [
+      // The operator console is served at root paths on admin.* hosts:
+      // / -> /admin and /<section> -> /admin/<section>. /login, /signup,
+      // /api, /_next and the legacy /admin paths are left untouched.
+      {
+        source: "/",
+        has: [{ type: "host", value: "admin\..+" }],
+        destination: "/admin",
+      },
+      {
+        source: "/:path((?!login$|login/|signup$|signup/|api/|_next/|admin$|admin/).+)",
+        has: [{ type: "host", value: "admin\..+" }],
+        destination: "/admin/:path",
+      },
+      ],
+      afterFiles: [
       // Friendly alias: the Guided Setup Wizard lives at /dashboard/setup.
       {
         source: "/setup",
@@ -23,7 +41,9 @@ const nextConfig: NextConfig = {
         source: "/api/:path*",
         destination: `${apiInternalUrl}/api/:path*`,
       },
-    ];
+      ],
+      fallback: [],
+    };
   },
 };
 

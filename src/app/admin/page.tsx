@@ -91,7 +91,7 @@ export default function OverviewPage() {
                   ].map(([path, label]) => (
                     <Link
                       key={path}
-                      href={`/admin/${path}`}
+                      href={`/${path}`}
                       className="flex items-center justify-between py-2.5 text-sm font-medium hover:text-accent-deep"
                     >
                       {label}

@@ -106,8 +106,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         router.replace("/login?error=forbidden");
       } else if (isAdminHost(hostname)) {
         // The dedicated operator login and its Core checks remain unchanged.
-        const next = encodeURIComponent((pathname || "/dashboard") + search);
-        router.replace(`/login?next=${next}`);
+        // Root-level console paths; the operator login reads the return from r.
+        const current = currentPath === "/admin" ? "/" : currentPath.startsWith("/admin/") ? currentPath.slice("/admin".length) : currentPath;
+        const next = encodeURIComponent((current || "/") + search);
+        router.replace(`/login?r=${next}`);
       } else {
         router.replace(workspaceLoginPath(currentPath + search));
       }

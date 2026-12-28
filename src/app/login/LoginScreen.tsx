@@ -8,6 +8,7 @@ import { PublicHeader } from "@/components/PublicHeader";
 import { authLogin, getGithubOAuthStartUrl, startSamlSsoByEmail } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME, beginWorkspaceAuthAction, isReferencePagePath, workspaceReturnParam } from "@/lib/return-path";
+import { adminReturnPath } from "@/lib/host";
 import { Button, useToast } from "@repohive/ui-components";
 import { ToastScope } from "@/components/ToastScope";
 
@@ -15,16 +16,16 @@ function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referen
   const router = useRouter();
   const params = useSearchParams();
   const { acceptSession, forbidden, session, loading: checkingSession } = useAuth();
-  const nextPath = adminHost ? "/admin" : workspaceReturnParam(params);
+  const nextPath = adminHost ? adminReturnPath(params) : workspaceReturnParam(params);
   const reauthenticate = !adminHost && referenceReauth && isReferencePagePath(nextPath);
   const existingSession = !!session && !reauthenticate;
   const submitting = useRef(false);
   const denied = adminHost && (forbidden || params.get("error") === "forbidden");
 
   useEffect(() => {
-    if (adminHost && session) router.replace("/admin");
+    if (adminHost && session) router.replace(nextPath);
     else if (!checkingSession && existingSession && !submitting.current) router.replace(WORKSPACE_HOME);
-  }, [adminHost, checkingSession, existingSession, session, router]);
+  }, [adminHost, checkingSession, existingSession, session, router, nextPath]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

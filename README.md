@@ -30,12 +30,12 @@ Both hosts serve the same Next.js build. Configure DNS and TLS for both and pres
 
 | Host | Entry points and access |
 | --- | --- |
-| `platform.repohive.stashdev.com` | `/` opens `/dashboard`. Workspace members sign in at `/login` or register at `/signup`. |
-| `admin.repohive.stashdev.com` | `/` and workspace pages redirect to `/admin`. The operator login at `/login` accepts email or GitHub and has no registration link. `/signup` redirects to `/login`. |
+| `platform.repohive.stashdev.com` | `/` opens `/dashboard`. Workspace members sign in at `/login` or register at `/signup`. `/admin` and `/admin/*` return 404. |
+| `admin.repohive.stashdev.com` | Serves the operator console directly at root paths: `/` (overview), `/tenants`, `/tenants/[id]`, `/contacts`, `/runs`, and `/audit`. The operator login at `/login` accepts email or GitHub and has no registration link. `/signup` redirects to `/login`. `/admin` and `/admin/*` return 404 and are not redirected. |
 
 The workspace sign-in flow keeps a signed-out visit's canonical dashboard path (including the exact `/setup` alias) and query in `/login?r=…`. A successful password sign-in or GitHub callback returns to that workspace path when valid. Existing mobile links may supply a single validated `next` value when `r` is absent. Missing, ambiguous or unsupported return targets fall back to `/dashboard`. GitHub uses Core's existing signed callback and may fall back on query values its URL guard declines (for example percent-encoded backslashes). Already signed-in users who open the workspace login or registration page go to `/dashboard`; new accounts still start in Setup. The separate public website owns its homepage opt-out; the platform root remains a dashboard alias. This change does not alter how Core chooses between a browser's legacy stored bearer and session cookie.
 
-The `admin.` host serves the operator console, sign-in page, framework assets, and API proxy. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator sees a local 403 denial and keeps their workspace session. Explicit logout is still available.
+The `admin.` host serves the operator console at root paths, the sign-in page, framework assets, and API proxy. Signed-out visits to `/` or a console section go to `/login?r=…` with that root path, and a successful sign-in returns there (or to `/`). Signed-in operators who open `/login` go to `/`. Middleware adds `X-Robots-Tag: noindex, nofollow`. Core checks its operator allowlist on admin API calls. A non-operator sees a local 403 denial and keeps their workspace session. Explicit logout is still available.
 
 ## Setup and Settings
 
@@ -66,7 +66,7 @@ On wide desktops the sticky right rail holds the plan-aware Kill Switch and the 
 | `/dashboard/team` | Workspace members, roles (owner, maintainer, viewer), and invite links. |
 | `/dashboard/billing` | Plan cards, Stripe Checkout and Billing Portal (Cloud), beta program, and entitlements matrix. |
 | `/dashboard/settings` | Tabs for account, GitHub, LLM keys, runtime, **Custom Runner** (per-workspace Docker, ECS, or E2B sandbox driver), **SSO & SCIM** (SAML IdP configuration and SCIM tokens), and danger zone. |
-| `/admin` | Super-admin operator console on the `admin.` host. |
+| `/`, `/tenants`, `/tenants/[id]`, `/contacts`, `/runs`, `/audit` | Super-admin operator console, served only on the `admin.` host at these root paths. `/admin` returns 404 on every host. |
 
 ## Deployment configuration
 
@@ -76,7 +76,7 @@ On wide desktops the sticky right rail holds the plan-aware Kill Switch and the 
 | `NEXT_PUBLIC_API_URL` | Next.js build | Leave empty for same-origin API calls. |
 | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_DOCS_URL` | Next.js build | Optional public website and documentation origins. |
 | `DASHBOARD_URL`, `API_PUBLIC_URL` | Core | Public workspace and callback origins. Use HTTPS in Cloud. |
-| `CORS_ORIGINS` | Core | Include both full origins, e.g. `["https://platform.repohive.stashdev.com","https://admin.repohive.stashdev.com"]`. Core validates the absolute OAuth `return_to` against allowed origins. Admin sign-in requests its own origin plus `/admin`. |
+| `CORS_ORIGINS` | Core | Include both full origins, e.g. `["https://platform.repohive.stashdev.com","https://admin.repohive.stashdev.com"]`. Core validates the absolute OAuth `return_to` against allowed origins. Admin sign-in requests its own origin plus `/` (or the requested root console path). |
 | `AUTH_COOKIE_DOMAIN` | Core | Set to `.repohive.stashdev.com` for shared HTTPS sessions. Leave unset for host-only cookies in local development. |
 | `REPOHIVE_ADMIN_EMAILS`, `REPOHIVE_ADMIN_LOGINS` | Core | Operator allowlists, supplied as comma-separated values or JSON arrays. |
 | `SELF_HOSTED` | Core | Set to `false` for Cloud or `true` for the self-hosted app registration options. |
@@ -106,7 +106,10 @@ HOSTNAME=127.0.0.1 PORT=3001 node .next/standalone/server.js
 To check host routing locally, send a Host header to the running build.
 
 ```bash
-curl -sSI -H 'Host: admin.repohive.stashdev.com' http://127.0.0.1:3001/dashboard
+curl -sSI -H 'Host: admin.repohive.stashdev.com' http://127.0.0.1:3001/
+curl -sSI -H 'Host: admin.repohive.stashdev.com' http://127.0.0.1:3001/runs
+curl -sSI -H 'Host: admin.repohive.stashdev.com' http://127.0.0.1:3001/admin
+curl -sSI -H 'Host: platform.repohive.stashdev.com' http://127.0.0.1:3001/admin
 curl -sSI -H 'Host: platform.repohive.stashdev.com' http://127.0.0.1:3001/
 ```
 

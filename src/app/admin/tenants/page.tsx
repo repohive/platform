@@ -42,7 +42,7 @@ export default function TenantsPage() {
               {list.data.items.map((tenant) => (
                 <tr key={tenant.id}>
                   <td>
-                    <Link href={`/admin/tenants/${tenant.id}`} className="admin-link">
+                    <Link href={`/tenants/${tenant.id}`} className="admin-link">
                       {tenant.slug}
                     </Link>
                   </td>

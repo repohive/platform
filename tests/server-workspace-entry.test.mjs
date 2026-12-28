@@ -128,7 +128,7 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
         : state === "wrong-tenant" ? { ...person, tenant: { id: person.user.id } } : person;
       const result = r.url === projection
         ? { user_id: identity.user.id, tenant_id: identity.tenant.id }
-        : identity;
+        : state === "operator" ? { ...identity, is_admin: true } : identity;
       response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(result));
     }
   });
@@ -279,13 +279,16 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
 
     state = "verified";
     const adminHeaders = { ...signedIn, Host: "admin.fixture" };
+    const adminLocation = (result) => new URL(result.headers.location, "https://admin.fixture");
+    // A signed-in workspace member is not an operator: root console paths are denied.
     for (const method of ["GET", "HEAD"]) {
-      const denied = await probe(origin, cert, "/admin", { method, headers: adminHeaders });
-      assert.equal(denied.status, 307);
-      assert.equal(new URL(denied.headers.location, "https://admin.fixture").href,
-        "https://admin.fixture/login?error=forbidden");
-      assert.equal(denied.headers["set-cookie"], undefined);
-      assert.match(denied.headers["cache-control"] ?? "", /no-store/u);
+      for (const path of ["/", "/runs", "/tenants"]) {
+        const denied = await probe(origin, cert, path, { method, headers: adminHeaders });
+        assert.equal(denied.status, 307, `member ${method} ${path}`);
+        assert.equal(adminLocation(denied).href, "https://admin.fixture/login?error=forbidden", `member ${method} ${path}`);
+        assert.equal(denied.headers["set-cookie"], undefined);
+        assert.match(denied.headers["cache-control"] ?? "", /no-store/u);
+      }
       const login = await probe(origin, cert, "/login?error=forbidden", { method, headers: adminHeaders });
       assert.equal(login.status, 403);
       assert.equal(login.headers.location, undefined);
@@ -299,28 +302,63 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
       assert.ok([profile, projection].includes(hit.path));
     }
     state = "unavailable";
-    const offline = await probe(origin, cert, "/admin", { headers: adminHeaders });
+    const offline = await probe(origin, cert, "/", { headers: adminHeaders });
     assert.equal(offline.status, 503);
     assert.equal(offline.headers["set-cookie"], undefined);
 
-    // The admin console is served only on admin.* hosts. Workspace hosts no
-    // longer expose /admin as a fallback route.
-    for (const host of [undefined, "platform.fixture"]) {
+    // The admin console is served at root paths on admin.* hosts only.
+    // /admin is not served on any host and is never redirected.
+    for (const host of [undefined, "platform.fixture", "admin.fixture"]) {
       for (const path of ["/admin", "/admin/tenants", "/admin/runs"]) {
         for (const method of ["GET", "HEAD"]) {
-          const headers = { ...(host ? { Host: host } : {}) };
-          const gone = await probe(origin, cert, path, { method, headers });
-          assert.equal(gone.status, 404, `${host ?? "default"} ${method} ${path}`);
-          assert.equal(gone.headers.location, undefined, `${host ?? "default"} ${method} ${path}`);
+          for (const credentials of [{}, signedIn]) {
+            const headers = { ...credentials, ...(host ? { Host: host } : {}) };
+            const gone = await probe(origin, cert, path, { method, headers });
+            assert.equal(gone.status, 404, `${host ?? "default"} ${method} ${path}`);
+            assert.equal(gone.headers.location, undefined, `${host ?? "default"} ${method} ${path}`);
+          }
         }
       }
     }
-    const adminRoot = await probe(origin, cert, "/", { headers: { Host: "admin.fixture" } });
-    assert.equal(adminRoot.status, 307);
-    assert.equal(new URL(adminRoot.headers.location, "https://admin.fixture").pathname, "/admin");
-    const adminConsole = await probe(origin, cert, "/admin/tenants", { headers: { Host: "admin.fixture" } });
-    assert.equal(adminConsole.status, 307);
-    assert.equal(new URL(adminConsole.headers.location, "https://admin.fixture").pathname, "/login");
+
+    // Signed-out visits to root console paths go to operator sign-in with the root return path.
+    state = "verified";
+    for (const [path, r] of [["/", "/"], ["/runs", "/runs"], ["/tenants", "/tenants"], ["/audit", "/audit"]]) {
+      const result = await probe(origin, cert, path, { headers: { ...navigation, Host: "admin.fixture" } });
+      assert.equal(result.status, 307, path);
+      const location = adminLocation(result);
+      assert.equal(location.pathname, "/login", path);
+      assert.deepEqual([...location.searchParams], [["r", r]], path);
+    }
+    const signup = await probe(origin, cert, "/signup", { headers: { Host: "admin.fixture" } });
+    assert.equal(signup.status, 307);
+    assert.equal(adminLocation(signup).pathname, "/login");
+
+    // Operators get the console at /, /runs, /tenants, /contacts and /audit.
+    state = "operator";
+    // The admin layout is a client component, so the server HTML carries the
+    // session placeholder; the Flight payload names the rewritten admin segment.
+    for (const [path, segment] of [["/", ""], ["/runs", "runs"], ["/tenants", "tenants"], ["/contacts", "contacts"], ["/audit", "audit"], ["/tenants/abc", "tenants"]]) {
+      const result = await probe(origin, cert, path, { headers: adminHeaders });
+      assert.equal(result.status, 200, "operator " + path);
+      assert.doesNotMatch(result.body, /RepoHive Super-Admin/u, "operator " + path);
+      assert.ok(result.body.includes('\\"s\\":\\"admin\\"'), "operator " + path + " renders the admin segment");
+      if (segment) assert.ok(result.body.includes('\\"s\\":\\"' + segment + '\\"'), "operator " + path + " renders " + segment);
+      assert.match(result.headers["x-robots-tag"] ?? "", /noindex/u);
+    }
+    for (const [path, destination] of [
+      ["/login", "/"],
+      ["/login?r=%2Fruns", "/runs"],
+      ["/login?r=%2Ftenants%2Fabc", "/tenants/abc"],
+      ["/login?r=%2Fadmin", "/"],
+      ["/login?r=%2F%2Fevil.test", "/"],
+      ["/login?r=%2Fdashboard", "/"],
+    ]) {
+      const result = await probe(origin, cert, path, { headers: adminHeaders });
+      assert.equal(result.status, 307, "operator " + path);
+      assert.equal(adminLocation(result).pathname + adminLocation(result).search, destination, "operator " + path);
+    }
+    state = "verified";
   } catch (error) {
     for (const fixture of [enabled, disabled]) {
       const log = fixture?.diagnostics();

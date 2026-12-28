@@ -261,9 +261,9 @@ export async function authMe(): Promise<AuthResponseDTO> {
 
 export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
   const adminHost = onAdminHost();
-  const params = new URLSearchParams({ next_path: adminHost ? "/admin" : workspaceOAuthReturnPath(nextPath) });
+  const params = new URLSearchParams({ next_path: adminHost ? nextPath : workspaceOAuthReturnPath(nextPath) });
   if (adminHost) {
-    params.set("return_to", new URL("/admin", window.location.origin).href);
+    params.set("return_to", new URL(nextPath, window.location.origin).href);
   }
   return `${API_BASE}/api/v1/auth/github/start?${params}`;
 }

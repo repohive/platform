@@ -17,7 +17,7 @@ export default function TenantPage() {
 
   return (
     <>
-      <Link className="admin-link text-sm" href="/admin/tenants">
+      <Link className="admin-link text-sm" href="/tenants">
         ← Tenants
       </Link>
       <h1 className="admin-title break-words">{tenant?.slug ?? "Tenant details"}</h1>
