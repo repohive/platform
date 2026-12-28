@@ -5,7 +5,6 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { KeyRound } from "lucide-react";
 import { Button } from "@repohive/ui-components";
-import { PublicHeader } from "@/components/PublicHeader";
 import { ToastScope, useToastState } from "@/components/ToastScope";
 import { resetPassword } from "@/lib/api";
 
@@ -128,14 +127,9 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <ToastScope>
-      <div className="min-h-screen flex flex-col bg-paper text-ink">
-        <PublicHeader adminHost={false} />
-        <main id="main-content" tabIndex={-1} className="flex-1 flex items-center justify-center px-6 py-16">
           <Suspense fallback={<div className="text-sm font-mono text-muted">Loading...</div>}>
             <ResetPasswordForm />
           </Suspense>
-        </main>
-      </div>
     </ToastScope>
   );
 }

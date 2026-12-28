@@ -7,28 +7,53 @@ import { PublicHeader } from "@/components/PublicHeader";
 import { BrandMark } from "@/components/BrandMark";
 import { SITE_HOME_URL } from "@/lib/urls";
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "forgot" | "reset";
+
+const COPY: Record<Mode, { eyebrow: string; headline: string; subcopy: string }> = {
+  login: {
+    eyebrow: "Sign in",
+    headline: "Welcome back to your autonomous repo fleet",
+    subcopy: "Pick up where your Hive bots left off: review runs, approve changes, and keep every repository on policy.",
+  },
+  signup: {
+    eyebrow: "Get started",
+    headline: "Ship maintenance-free repositories in minutes",
+    subcopy: "Connect GitHub, bring your own model key, and let sandboxed bots open pull requests that merge only when your policies allow.",
+  },
+  forgot: {
+    eyebrow: "Account recovery",
+    headline: "Recover access to your workspace",
+    subcopy: "Request a reset link by email and get back to your repositories, runs, and approvals in a couple of minutes.",
+  },
+  reset: {
+    eyebrow: "Account recovery",
+    headline: "Set a new password for your workspace",
+    subcopy: "Choose a strong password. For your security, every active session is signed out once it is updated.",
+  },
+};
+
+function modeFor(pathname: string | null, adminHost: boolean): Mode {
+  if (adminHost) return "login";
+  if (pathname === "/signup") return "signup";
+  if (pathname === "/forgot-password") return "forgot";
+  if (pathname === "/reset-password") return "reset";
+  return "login";
+}
 
 function BannerCopy({ mode, active, adminHost }: { mode: Mode; active: boolean; adminHost: boolean }) {
-  const login = mode === "login";
+  const copy = COPY[mode];
   return (
     <div className="auth-copy" data-active={active ? "true" : "false"} aria-hidden={!active}>
       <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-muted">
-        {adminHost ? "Operator console" : login ? "Sign in" : "Get started"}
+        {adminHost ? "Operator console" : copy.eyebrow}
       </p>
       <p className="font-display text-4xl xl:text-5xl leading-[1.08] text-ink mt-4 max-w-lg">
-        {adminHost
-          ? "RepoHive operations, tenants, and audit in one console"
-          : login
-            ? "Welcome back to your autonomous repo fleet"
-            : "Ship maintenance-free repositories in minutes"}
+        {adminHost ? "RepoHive operations, tenants, and audit in one console" : copy.headline}
       </p>
       <p className="text-sm xl:text-base leading-relaxed text-ink-soft mt-5 max-w-md">
         {adminHost
           ? "Authorized operators review tenants, runs, contacts, and the audit trail."
-          : login
-            ? "Pick up where your Hive bots left off: review runs, approve changes, and keep every repository on policy."
-            : "Connect GitHub, bring your own model key, and let sandboxed bots open pull requests that merge only when your policies allow."}
+          : copy.subcopy}
       </p>
     </div>
   );
@@ -68,7 +93,10 @@ function TelemetryCard() {
 
 export function AuthStage({ adminHost, children }: { adminHost: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
-  const mode: Mode = !adminHost && pathname === "/signup" ? "signup" : "login";
+  const mode = modeFor(pathname, adminHost);
+  // /login rests with the banner on the left; every other auth page puts the
+  // form on the left and the banner on the right.
+  const side = mode === "login" ? "login" : "signup";
   // Enable transitions only after the first paint so direct loads rest in place.
   const [ready, setReady] = useState(false);
   const [swapped, setSwapped] = useState(false);
@@ -91,7 +119,8 @@ export function AuthStage({ adminHost, children }: { adminHost: boolean; childre
       <PublicHeader adminHost={adminHost} />
       <div
         className="auth-stage flex-1"
-        data-mode={mode}
+        data-mode={side}
+        data-page={mode}
         data-ready={ready ? "true" : "false"}
         data-swapped={swapped ? "true" : "false"}
       >
@@ -104,7 +133,9 @@ export function AuthStage({ adminHost, children }: { adminHost: boolean; childre
             </a>
             <div className="auth-copy-stack">
               <BannerCopy mode="login" active={mode === "login"} adminHost={adminHost} />
-              {!adminHost && <BannerCopy mode="signup" active={mode === "signup"} adminHost={false} />}
+              {!adminHost && (["signup", "forgot", "reset"] as Mode[]).map((m) => (
+                <BannerCopy key={m} mode={m} active={mode === m} adminHost={false} />
+              ))}
             </div>
             <TelemetryCard />
           </div>
