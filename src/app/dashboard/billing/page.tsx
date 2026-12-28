@@ -145,30 +145,62 @@ export default function BillingBetaPage() {
       <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
-            Plans, Entitlements & Early Access
+            {selfHosted ? "License, Entitlements & Early Access" : "Plans, Entitlements & Early Access"}
           </p>
           <h1 className="font-display text-3xl text-ink mt-1">
-            Billing, Paywalls & Beta Program
+            {selfHosted ? "Self-Hosted (MIT)" : "Billing, Paywalls & Beta Program"}
           </h1>
           <p className="text-sm text-muted mt-1">
-            Central server-enforced entitlements control every agent, rollback tool, and governance feature across your workspace.
+            {selfHosted
+              ? "This installation runs under the MIT self-hosted license. Manage beta opt-ins and review which features are unlocked below."
+              : "Central server-enforced entitlements control every agent, rollback tool, and governance feature across your workspace."}
           </p>
         </div>
         <div className="rh-display-flex-row rh-items-center rh-gap-8">
-          <span className="text-xs font-mono text-muted">Current plan:</span>
-          <PlanBadge plan={currentPlan} />
+          {selfHosted ? (
+            <span className="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider bg-ok/10 text-ok border border-ok/30">
+              Self-Hosted (MIT)
+            </span>
+          ) : (
+            <>
+              <span className="text-xs font-mono text-muted">Current plan:</span>
+              <PlanBadge plan={currentPlan} />
+            </>
+          )}
         </div>
       </div>
 
-      {checkoutResult === "success" && (
+      {checkoutResult === "success" && !selfHosted && (
         <div role="status" className="rounded-xl border border-ok/30 bg-ok/10 p-4 text-sm text-ink">
           Payment received. Stripe confirms the subscription by webhook, so your new plan appears here within a minute. Refresh if it has not updated yet.
         </div>
       )}
 
       {selfHosted && !loading && (
-        <div role="status" className="rounded-xl border border-line bg-surface p-4 text-sm text-ink" data-testid="billing-self-hosted">
-          This is a self-hosted RepoHive installation (MIT). Stripe billing is disabled, Cloud plan limits do not apply, and every shipped feature is available.
+        <div role="status" className="rounded-xl border border-ok/30 bg-ok/10 p-5 space-y-3" data-testid="billing-self-hosted">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-semibold text-base text-ink">Self-Hosted (MIT) license active</h2>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface text-ok border border-ok/30 font-mono text-[11px]">
+              <Check className="h-3 w-3" /> All GA features unlocked
+            </span>
+          </div>
+          <p className="text-sm text-ink">
+            Stripe billing is disabled on this installation. Cloud plan limits do not apply, and every generally available feature is available to this workspace.
+          </p>
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div className="p-3 rounded-lg bg-surface border border-line">
+              <dt className="text-xs text-muted">License</dt>
+              <dd className="font-mono text-sm font-medium mt-1">MIT · Self-Hosted</dd>
+            </div>
+            <div className="p-3 rounded-lg bg-surface border border-line">
+              <dt className="text-xs text-muted">Plan limits</dt>
+              <dd className="font-mono text-sm font-medium mt-1">None</dd>
+            </div>
+            <div className="p-3 rounded-lg bg-surface border border-line">
+              <dt className="text-xs text-muted">Billing</dt>
+              <dd className="font-mono text-sm font-medium mt-1">Not applicable</dd>
+            </div>
+          </dl>
         </div>
       )}
 
@@ -200,7 +232,7 @@ export default function BillingBetaPage() {
       )}
 
       {/* Dev / Local Plan Switcher Bar */}
-      {entitlements?.dev_plan_switch_enabled && (
+      {entitlements?.dev_plan_switch_enabled && !selfHosted && (
         <div className="rounded-xl border border-panel bg-panel text-panel-fg p-4 flex flex-wrap items-center justify-between gap-4">
           <div className="rh-display-flex-row rh-items-center rh-gap-12">
             <div className="p-2 rounded-lg bg-accent text-white">
@@ -234,7 +266,8 @@ export default function BillingBetaPage() {
         </div>
       )}
 
-      {/* Plan Comparison Cards */}
+      {/* Plan Comparison Cards (Cloud only) */}
+      {!selfHosted && !loading && (
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {PLAN_CARDS.map((card) => {
           const isCurrent = currentPlan === card.plan;
@@ -318,6 +351,7 @@ export default function BillingBetaPage() {
           );
         })}
       </div>
+      )}
 
       {/* Beta Program Early-Access Panel */}
       <div className="rounded-xl border border-line bg-surface p-5 space-y-4">
@@ -331,7 +365,9 @@ export default function BillingBetaPage() {
                 Beta & Early-Access Program
               </h2>
               <p className="text-xs text-muted">
-                TEAM and ENTERPRISE workspaces can opt into upcoming RepoHive features before GA.
+                {selfHosted
+                  ? "Opt into upcoming RepoHive features before they are generally available."
+                  : "TEAM and ENTERPRISE workspaces can opt into upcoming RepoHive features before GA."}
               </p>
             </div>
           </div>

@@ -230,17 +230,23 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
     }
   }
 
-  const selfHosted = status && isSelfHostedSetup(status, session?.tenant.mode);
+  const selfHosted = Boolean(
+    entitlement?.self_hosted ??
+      (status ? isSelfHostedSetup(status, session?.tenant.mode) : session?.tenant.mode === "SELF_HOSTED"),
+  );
+  // Cloud keeps the per-workspace Custom Runner; Self-Hosted folds it into Sandbox & Concurrency.
+  const activeTab: TabId = !selfHosted && tab === "runtime" ? "runner" : selfHosted && tab === "runner" ? "runtime" : tab;
 
   const installations = status?.github_installations ?? [];
   const installUrl = viewer.canManageRepositories && status && githubInstallUrl(status, Boolean(selfHosted));
 
   const TABS: Array<{ id: TabId; label: string }> = [
     { id: "account", label: "Account & Workspace" },
-    { id: "github", label: "GitHub App & Webhooks" },
+    { id: "github", label: selfHosted ? "GitHub App & Webhooks" : "GitHub Connection" },
     { id: "llm", label: "LLM & BYOK Keys" },
-    { id: "runtime", label: "Sandbox & Concurrency" },
-    { id: "runner", label: "Custom Runner" },
+    selfHosted
+      ? { id: "runtime", label: "Sandbox & Concurrency" }
+      : { id: "runner", label: "Custom Runner" },
     { id: "sso", label: "SSO & SCIM" },
     { id: "danger", label: "Danger Zone" },
   ];
@@ -248,7 +254,17 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   return (
     <div className="space-y-8">
       <header className="space-y-2 border-b border-line pb-6">
-        <h1 className="font-display text-4xl text-ink">Workspace settings</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-display text-4xl text-ink">Workspace settings</h1>
+          <span
+            data-testid="settings-mode-badge"
+            className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${
+              selfHosted ? "bg-ok/10 text-ok border border-ok/30" : "bg-stone text-ink border border-line"
+            }`}
+          >
+            {selfHosted ? "Self-Hosted (MIT)" : "RepoHive Cloud"}
+          </span>
+        </div>
         <p className="text-sm text-muted">
           Manage your workspace connections, encrypted LLM keys, and sandbox runtime.
         </p>
@@ -260,7 +276,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
             key={t.id}
             type="button"
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={activeTab === t.id}
             onClick={() => {
               triggerHaptic("selection");
               setTab(t.id);
@@ -268,7 +284,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
               setError(null);
             }}
             className={`px-3.5 py-2 rounded-md text-sm font-medium transition-colors ${
-              tab === t.id
+              activeTab === t.id
                 ? "bg-contrast text-contrast-fg"
                 : "bg-surface text-muted border border-line hover:text-ink"
             }`}
@@ -278,7 +294,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         ))}
       </div>
 
-      {tab === "account" && (
+      {activeTab === "account" && (
         <div className="space-y-6">
         <div className="rounded-xl border border-line bg-surface p-6 space-y-4">
           <h2 className="font-semibold text-base">Account &amp; Tenant Identity</h2>
@@ -297,13 +313,40 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
             </div>
           </dl>
         </div>
+        {!selfHosted && (
+          <div className="rounded-xl border border-line bg-surface p-6 space-y-4" data-testid="settings-plan-summary">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-semibold text-base">Plan &amp; usage limits</h2>
+              <Link href="/dashboard/billing" className="text-sm underline">Manage billing</Link>
+            </div>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+              <div className="p-3 rounded-lg bg-paper border border-line">
+                <dt className="text-xs text-muted">Current plan</dt>
+                <dd className="font-mono text-sm font-medium mt-1">{entitlement?.plan ?? session?.tenant?.plan ?? "—"}</dd>
+              </div>
+              <div className="p-3 rounded-lg bg-paper border border-line">
+                <dt className="text-xs text-muted">Concurrent runs</dt>
+                <dd className="font-mono text-sm font-medium mt-1">{entitlement ? entitlement.limits.concurrency : "—"}</dd>
+              </div>
+              <div className="p-3 rounded-lg bg-paper border border-line">
+                <dt className="text-xs text-muted">Sandbox minutes / mo</dt>
+                <dd className="font-mono text-sm font-medium mt-1">{entitlement ? entitlement.limits.sandbox_minutes.toLocaleString() : "—"}</dd>
+              </div>
+              <div className="p-3 rounded-lg bg-paper border border-line">
+                <dt className="text-xs text-muted">Repository slots</dt>
+                <dd className="font-mono text-sm font-medium mt-1">{entitlement ? entitlement.limits.max_repos.toLocaleString() : "—"}</dd>
+              </div>
+            </dl>
+            <p className="text-xs text-muted">Concurrency and usage limits are set by your Cloud plan.</p>
+          </div>
+        )}
         <MobileNotificationsCard />
         </div>
       )}
 
-      {tab === "github" && (
+      {activeTab === "github" && (
         <section className="rounded-xl border border-line bg-surface p-6 space-y-4">
-          <h2 className="font-semibold">GitHub installations</h2>
+          <h2 className="font-semibold">{selfHosted ? "GitHub installations" : "GitHub Connection"}</h2>
           {status ? (
             <>
               {installations.length ? (
@@ -330,7 +373,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
                 : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}
               <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16 rh-text-sm">
-                {installUrl && <a href={installUrl} className="rh-button rh-button-primary">Install GitHub App</a>}
+                {installUrl && <a href={installUrl} className="rh-button rh-button-primary">{selfHosted ? "Install GitHub App" : "Install RepoHive GitHub App"}</a>}
                 {viewer.canManageRepositories && installations.length > 0 && (
                   <>
                     <Button variant="secondary" onClick={syncRepositories} disabled={syncing || installations.every((i) => i.suspended_at)} loading={syncing}>
@@ -345,7 +388,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
           ) : <p className="text-sm text-muted">{error ? "Installation status unavailable." : "Loading GitHub installations…"}</p>}
         </section>
       )}
-      {tab === "github" && selfHosted && viewer.canManageRepositories && (
+      {activeTab === "github" && selfHosted && viewer.canManageRepositories && (
         <form onSubmit={saveGithub} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="rh-display-flex-row rh-items-center rh-justify-between">
             <h2 className="font-semibold text-base">GitHub App &amp; Webhook Health</h2>
@@ -411,7 +454,7 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         </form>
       )}
 
-      {tab === "llm" && (
+      {activeTab === "llm" && (
         <form onSubmit={saveLlm} className="rounded-xl border border-line bg-surface p-6 space-y-5">
           <div className="rh-display-flex-row rh-items-center rh-justify-between rh-gap-16">
             <h2 className="font-semibold text-base">LLM Routing &amp; Encrypted BYOK Keys</h2>
@@ -490,9 +533,13 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
         </form>
       )}
 
-      {tab === "runtime" && (
+      {activeTab === "runtime" && selfHosted && (
+        <div className="space-y-6">
         <form onSubmit={saveRuntime} className="rounded-xl border border-line bg-surface p-6 space-y-5">
-          <h2 className="font-semibold text-base">Sandbox Driver &amp; Concurrency</h2>
+          <h2 className="font-semibold text-base">Server Sandbox Driver &amp; Concurrency</h2>
+          <p className="text-sm text-muted">
+            Server-wide defaults for this self-hosted deployment. A workspace-level runner below overrides the default driver when enabled.
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label htmlFor="s-driver" className="block text-sm font-medium">Sandbox Driver</label>
@@ -528,13 +575,15 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
             Save runtime settings
           </Button>
         </form>
+        <SandboxRunnerPanel />
+        </div>
       )}
 
-      {tab === "runner" && <SandboxRunnerPanel />}
+      {activeTab === "runner" && !selfHosted && <SandboxRunnerPanel />}
 
-      {tab === "sso" && <SsoScimPanel />}
+      {activeTab === "sso" && <SsoScimPanel />}
 
-      {tab === "danger" && (
+      {activeTab === "danger" && (
         <div className="rounded-xl border border-accent/40 bg-surface p-6 space-y-4">
           <h2 className="font-semibold text-base text-accent-deep">Danger Zone</h2>
           <p className="text-sm text-muted">

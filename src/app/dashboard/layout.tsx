@@ -34,6 +34,7 @@ import {
   useEntitlements,
 } from "@/components/FeatureGate";
 import { Button } from "@repohive/ui-components";
+import { isSelfHostedSetup } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -63,6 +64,11 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
   }
 
   const setup = useWorkspaceSetup(session?.onboarding ?? null);
+  const selfHosted =
+    entitlements?.self_hosted ??
+    (session?.onboarding
+      ? isSelfHostedSetup(session.onboarding, session.tenant.mode)
+      : session?.tenant.mode === "SELF_HOSTED");
   const navRef = useRef<HTMLElement | null>(null);
 
   // On phones the nav is a horizontal scroller; keep the current page's item visible.
@@ -110,7 +116,7 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
               >
                 <span className="flex items-center gap-2.5">
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span>{item.href === "/dashboard/billing" && selfHosted ? "License & Beta" : item.label}</span>
                 </span>
                 {item.href === "/dashboard/setup" && (
                   <span className="h-2 w-2 rounded-full bg-accent" aria-label="Setup incomplete" />
