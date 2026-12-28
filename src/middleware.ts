@@ -139,7 +139,13 @@ export async function middleware(request: NextRequest) {
     url.pathname = path.slice(0, -1);
     response = NextResponse.redirect(url, 308);
   } else if (!adminHost) {
-    if (isWorkspaceAuthEntry(request.method, path)) {
+    if (path === "/admin" || path.startsWith("/admin/")) {
+      // The operator console lives only on the admin.* host. On workspace hosts
+      // the /admin fallback is gone: answer with a clean 404.
+      response = new NextResponse(null, { status: 404 });
+      response.headers.set("Cache-Control", "private, no-store");
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    } else if (isWorkspaceAuthEntry(request.method, path)) {
       // A verified cookie session leaves the sign-in forms before they render.
       // Missing, expired, revoked or unverifiable sessions keep the form, so an
       // expired cookie can never bounce between /login and /dashboard.

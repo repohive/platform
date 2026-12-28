@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
@@ -24,7 +24,7 @@ import { AuthGuard, useAuth } from "@/lib/auth";
 import { BrandMark } from "@/components/BrandMark";
 import { ToastScope } from "@/components/ToastScope";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { isSuperAdmin } from "@/lib/host";
+import { adminConsoleUrl, isSuperAdmin } from "@/lib/host";
 import { SetupStatusNav, useWorkspaceSetup } from "@/components/SetupStatusNav";
 import {
   EntitlementsProvider,
@@ -53,6 +53,11 @@ const NAV_ITEMS = [
 ];
 
 function DashboardFrame({ children }: { children: React.ReactNode }) {
+  // Resolved after mount so the server and client render the same href.
+  const [adminHref, setAdminHref] = useState("https://admin.repohive.stashdev.com/admin");
+  useEffect(() => {
+    setAdminHref(adminConsoleUrl(window.location));
+  }, []);
   const pathname = usePathname();
   const router = useRouter();
   const { session, logout } = useAuth();
@@ -125,9 +130,9 @@ function DashboardFrame({ children }: { children: React.ReactNode }) {
             );
           })}
           {session && isSuperAdmin(session) && (
-            <Link href="/admin" className="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-stone-hover hover:text-ink">
+            <a href={adminHref} className="flex shrink-0 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium text-muted hover:bg-stone-hover hover:text-ink">
               <Shield className="h-4 w-4" aria-hidden="true" /> Admin
-            </Link>
+            </a>
           )}
         </nav>
 

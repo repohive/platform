@@ -302,6 +302,25 @@ test("exact Platform entry shortcuts behind a trusted local HTTPS proxy", { time
     const offline = await probe(origin, cert, "/admin", { headers: adminHeaders });
     assert.equal(offline.status, 503);
     assert.equal(offline.headers["set-cookie"], undefined);
+
+    // The admin console is served only on admin.* hosts. Workspace hosts no
+    // longer expose /admin as a fallback route.
+    for (const host of [undefined, "platform.fixture"]) {
+      for (const path of ["/admin", "/admin/tenants", "/admin/runs"]) {
+        for (const method of ["GET", "HEAD"]) {
+          const headers = { ...(host ? { Host: host } : {}) };
+          const gone = await probe(origin, cert, path, { method, headers });
+          assert.equal(gone.status, 404, `${host ?? "default"} ${method} ${path}`);
+          assert.equal(gone.headers.location, undefined, `${host ?? "default"} ${method} ${path}`);
+        }
+      }
+    }
+    const adminRoot = await probe(origin, cert, "/", { headers: { Host: "admin.fixture" } });
+    assert.equal(adminRoot.status, 307);
+    assert.equal(new URL(adminRoot.headers.location, "https://admin.fixture").pathname, "/admin");
+    const adminConsole = await probe(origin, cert, "/admin/tenants", { headers: { Host: "admin.fixture" } });
+    assert.equal(adminConsole.status, 307);
+    assert.equal(new URL(adminConsole.headers.location, "https://admin.fixture").pathname, "/login");
   } catch (error) {
     for (const fixture of [enabled, disabled]) {
       const log = fixture?.diagnostics();

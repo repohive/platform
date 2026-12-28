@@ -370,9 +370,9 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
                 </p>
               )}
               {viewer.canManageRepositories
-                ? <Link href="/dashboard/setup?step=repos" className="text-sm underline">Choose repositories to activate</Link>
+                ? <Link href="/dashboard/setup?step=repos" className="block w-fit text-sm underline">Choose repositories to activate</Link>
                 : <p role="status" className="text-sm text-muted">Only a workspace owner or admin can connect or change GitHub access or activate repositories.</p>}
-              <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16 rh-text-sm">
+              <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-16 rh-text-sm pt-2">
                 {installUrl && <a href={installUrl} className="rh-button rh-button-primary">{selfHosted ? "Install GitHub App" : "Install RepoHive GitHub App"}</a>}
                 {viewer.canManageRepositories && installations.length > 0 && (
                   <>
