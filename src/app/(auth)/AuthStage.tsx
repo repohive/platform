@@ -4,8 +4,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { KeyRound, ShieldCheck, Box } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
-import { BrandMark } from "@/components/BrandMark";
-import { SITE_HOME_URL } from "@/lib/urls";
 import { AuthBannerMesh } from "./AuthBannerMesh";
 
 type Mode = "login" | "signup" | "forgot" | "reset";
@@ -129,10 +127,8 @@ export function AuthStage({ adminHost, children }: { adminHost: boolean; childre
           <div className="auth-grid" aria-hidden="true" />
           <AuthBannerMesh />
           <div className="relative z-10 flex h-full flex-col justify-between gap-10 p-8 xl:p-12">
-            <a href={adminHost ? "/" : SITE_HOME_URL} className="flex items-center gap-2.5 self-start group">
-              <BrandMark className="w-8 h-8 transition-transform duration-200 group-hover:scale-105" />
-              <span className="font-semibold tracking-tight text-ink text-base">RepoHive</span>
-            </a>
+            {/* The top PublicHeader already carries the RepoHive logo and wordmark. */}
+            <div className="hidden lg:block h-8" aria-hidden="true" />
             <div className="auth-copy-stack">
               <BannerCopy mode="login" active={mode === "login"} adminHost={adminHost} />
               {!adminHost && (["signup", "forgot", "reset"] as Mode[]).map((m) => (
