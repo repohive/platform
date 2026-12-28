@@ -23,19 +23,15 @@ function onAdminHost() {
 }
 
 export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  // RH-08: Session auth uses the HttpOnly repohive_session cookie exclusively.
+  return null;
 }
 
-export function setStoredToken(token: string | null): void {
+export function setStoredToken(_token: string | null): void {
   if (typeof window === "undefined") return;
   try {
-    if (token && !onAdminHost()) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    // Always purge any legacy localStorage token; never persist session tokens in localStorage.
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
@@ -219,7 +215,6 @@ export async function authSignup(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  if (data.access_token) setStoredToken(data.access_token);
   return data;
 }
 
@@ -231,7 +226,6 @@ export async function authLogin(payload: {
     method: "POST",
     body: JSON.stringify(payload),
   });
-  if (data.access_token) setStoredToken(data.access_token);
   return data;
 }
 

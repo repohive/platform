@@ -18,11 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: platform
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: repohive/core
           ref: 81f5c4b9eb822f524c0c0f63588cc12159e6314b
@@ -56,7 +56,7 @@ jobs:
 
       - name: Install OCI CLI
         if: steps.check.outputs.configured == 'true'
-        run: python3 -m pip install --quiet oci-cli
+        run: python3 -m pip install --quiet oci-cli==3.50.3
 
       - name: Configure OCI credentials
         if: steps.check.outputs.configured == 'true'

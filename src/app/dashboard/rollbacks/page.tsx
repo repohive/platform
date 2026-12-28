@@ -1,7 +1,7 @@
 "use client";
 import { useToastState } from "@/components/ToastScope";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   CheckCircle2,
   ExternalLink,
@@ -25,6 +25,22 @@ export default function RollbacksPage() {
   const [confirmReceipt, setConfirmReceipt] = useState<WriteActionReceiptDTO | null>(null);
   const [reason, setReason] = useState("Operator-initiated 1-click rollback");
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogTitleId = useId();
+  const reasonInputId = useId();
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (confirmReceipt) {
+      triggerRef.current = document.activeElement as HTMLElement | null;
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+      triggerRef.current?.focus();
+    }
+  }, [confirmReceipt]);
   const [, setNotice] = useToastState("success");
   const [, setError] = useToastState("danger");
 
@@ -222,27 +238,38 @@ export default function RollbacksPage() {
         </div>
       </FeatureGate>
 
-      {/* Confirmation Modal */}
-      {confirmReceipt && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-        >
-          <div className="bg-surface rounded-xl border border-ink max-w-md w-full p-6 space-y-4">
-            <h3 className="font-display text-2xl text-ink">Confirm 1-Click Rollback</h3>
+      {/* Confirmation Modal (native <dialog> for WCAG focus trap, Escape, aria-labelledby) */}
+      <dialog
+        ref={dialogRef}
+        aria-labelledby={dialogTitleId}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!busy) setConfirmReceipt(null);
+        }}
+        className="backdrop:bg-black/50 bg-transparent p-4 max-w-md w-full m-auto"
+      >
+        {confirmReceipt && (
+          <div className="bg-surface rounded-xl border border-ink w-full p-6 space-y-4">
+            <h3 id={dialogTitleId} className="font-display text-2xl text-ink">
+              Confirm 1-Click Rollback
+            </h3>
             <p className="text-sm text-muted">
               You are rolling back{" "}
               <strong className="font-mono text-ink">
-                {confirmReceipt.repo_full_name}{confirmReceipt.pr_number ? ` #${confirmReceipt.pr_number}` : ""}
+                {confirmReceipt.repo_full_name}
+                {confirmReceipt.pr_number ? ` #${confirmReceipt.pr_number}` : ""}
               </strong>{" "}
               ({confirmReceipt.action_type}). This action is logged to the workspace audit trail.
             </p>
             <div>
-              <label className="block text-xs font-mono uppercase text-muted mb-1">
+              <label
+                htmlFor={reasonInputId}
+                className="block text-xs font-mono uppercase text-muted mb-1"
+              >
                 Audit Reason
               </label>
               <input
+                id={reasonInputId}
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -253,6 +280,7 @@ export default function RollbacksPage() {
               <Button
                 size="sm"
                 type="button"
+                disabled={busy}
                 onClick={() => setConfirmReceipt(null)}
               >
                 Cancel
@@ -268,8 +296,8 @@ export default function RollbacksPage() {
               </Button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }

@@ -13,11 +13,38 @@ import {
 const coreUrl = (process.env.API_INTERNAL_URL || "http://api:8000").replace(/\/+$/, "");
 const SESSION_COOKIE = "repohive_session";
 
+const CANONICAL_PLATFORM_ORIGIN = (
+  process.env.NEXT_PUBLIC_PLATFORM_URL ||
+  process.env.PLATFORM_URL ||
+  "https://platform.repohive.stashdev.com"
+).replace(/\/+$/, "");
+
+function isAllowedHost(host: string | null): host is string {
+  if (!host) return false;
+  const cleaned = host.trim().toLowerCase();
+  if (!/^[a-z0-9.-]+(?::\d+)?$/.test(cleaned)) return false;
+  const hostname = cleaned.split(":", 1)[0];
+  if (hostname === "localhost" || hostname === "127.0.0.1") return true;
+  if (hostname === "platform.repohive.stashdev.com" || hostname === "admin.repohive.stashdev.com") {
+    return true;
+  }
+  try {
+    const canonicalHost = new URL(CANONICAL_PLATFORM_ORIGIN).hostname.toLowerCase();
+    if (hostname === canonicalHost) return true;
+    const base = canonicalHost.replace(/^platform\./, "");
+    if (hostname === `admin.${base}`) return true;
+  } catch {
+    // ignore malformed env
+  }
+  return false;
+}
+
 function redirectTo(request: NextRequest, path: string) {
-  // nextUrl can contain the internal listener address behind a reverse proxy.
-  // The caller has validated Host and supplies only application-owned paths.
-  const scheme = request.headers.get("x-forwarded-proto") === "https" ? "https:" : request.nextUrl.protocol;
-  const origin = `${scheme}//${request.headers.get("host")}`;
+  // RH-13: Validate Host against explicit allowlist before building redirect origin.
+  const rawHost = request.headers.get("host");
+  const scheme =
+    request.headers.get("x-forwarded-proto") === "https" ? "https:" : request.nextUrl.protocol;
+  const origin = isAllowedHost(rawHost) ? `${scheme}//${rawHost}` : CANONICAL_PLATFORM_ORIGIN;
   return NextResponse.redirect(new URL(path, origin));
 }
 

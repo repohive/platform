@@ -1,4 +1,4 @@
-import { fetchJson, getStoredToken } from "./api";
+import { fetchJson } from "./api";
 import type { components } from "./api-types";
 import type { AgentName, Plan, RunStatus } from "./demo-data";
 
@@ -47,7 +47,7 @@ interface AuditFilters {
 }
 
 function request<T>(path: string, init?: RequestInit) {
-  return fetchJson<T>(`/api/v1/admin/${path}`, init, getStoredToken());
+  return fetchJson<T>(`/api/v1/admin/${path}`, init, null);
 }
 
 function list<T>(path: string, filters: Pagination, signal?: AbortSignal) {

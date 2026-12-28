@@ -110,7 +110,6 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
     revealThemeChange(commit, clickOrigin, toDark);
   }
 
-  const label = `Theme: ${pref}. Switch to ${ORDER[(ORDER.indexOf(pref) + 1) % ORDER.length]}`;
   const Icon = pref === "light" ? Sun : pref === "dark" ? Moon : Monitor;
 
   return (
