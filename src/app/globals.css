@@ -194,3 +194,68 @@ code, pre, .font-mono {
     animation: none !important;
   }
 }
+
+/* Theme toggle: radial glow reveal (View Transitions API). Scoped to html.theme-transitioning
+   so other view transitions keep their default animation. */
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+}
+.theme-glow-ring {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 9999;
+  transform: scale(0);
+  will-change: transform, opacity;
+}
+/* dark -> light: bright, soft white halo riding the expanding edge */
+.theme-glow-ring--to-light {
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  background: radial-gradient(
+    circle closest-side,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.04) 70%,
+    rgba(255, 255, 255, 0.35) 92%,
+    rgba(255, 255, 255, 0.75) 100%
+  );
+  box-shadow:
+    0 0 18px 6px rgba(255, 255, 255, 0.95),
+    0 0 70px 26px rgba(255, 255, 255, 0.6),
+    0 0 140px 50px rgba(255, 255, 255, 0.3),
+    inset 0 0 40px 12px rgba(255, 255, 255, 0.55);
+}
+/* light -> dark: obsidian edge with a subtle brand-accent glow */
+.theme-glow-ring--to-dark {
+  border: 2px solid color-mix(in srgb, var(--rh-accent, #f0704c) 85%, #0c0c0b);
+  background: radial-gradient(
+    circle closest-side,
+    rgba(12, 12, 11, 0.12) 0%,
+    rgba(12, 12, 11, 0.04) 70%,
+    color-mix(in srgb, var(--rh-accent, #f0704c) 30%, transparent) 92%,
+    color-mix(in srgb, var(--rh-accent, #f0704c) 70%, #0c0c0b) 100%
+  );
+  box-shadow:
+    0 0 18px 6px color-mix(in srgb, var(--rh-accent, #f0704c) 80%, transparent),
+    0 0 70px 26px rgba(6, 6, 6, 0.7),
+    0 0 140px 50px color-mix(in srgb, var(--rh-accent, #f0704c) 35%, transparent),
+    inset 0 0 44px 14px color-mix(in srgb, var(--rh-accent, #f0704c) 40%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-glow-ring {
+    display: none;
+  }
+}
