@@ -939,3 +939,269 @@ export async function removeTeamMember(userId: string): Promise<void> {
     method: "DELETE",
   });
 }
+
+
+// --- Enterprise: Slack & Discord Incident Alerts ---
+
+export type AlertProvider = "slack" | "discord";
+
+export interface AlertChannelDTO {
+  id: string;
+  provider: AlertProvider | string;
+  name: string;
+  webhook_url_masked: string;
+  events: string[];
+  enabled: boolean;
+  last_status?: string | null;
+  last_error?: string | null;
+  last_sent_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestAlertResultDTO {
+  ok: boolean;
+  channel_id: string;
+  provider: string;
+  status: string;
+  error?: string | null;
+}
+
+export async function fetchAlertChannels(): Promise<AlertChannelDTO[]> {
+  return requestJson<AlertChannelDTO[]>("/api/v1/alerts/channels");
+}
+
+export async function createAlertChannel(payload: {
+  provider: AlertProvider;
+  name: string;
+  webhook_url: string;
+  events: string[];
+  enabled?: boolean;
+}): Promise<AlertChannelDTO> {
+  return requestJson<AlertChannelDTO>("/api/v1/alerts/channels", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAlertChannel(
+  channelId: string,
+  payload: {
+    name?: string;
+    webhook_url?: string;
+    events?: string[];
+    enabled?: boolean;
+  }
+): Promise<AlertChannelDTO> {
+  return requestJson<AlertChannelDTO>(`/api/v1/alerts/channels/${channelId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteAlertChannel(channelId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/alerts/channels/${channelId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function testAlertChannel(channelId: string): Promise<TestAlertResultDTO> {
+  return requestJson<TestAlertResultDTO>(`/api/v1/alerts/channels/${channelId}/test`, {
+    method: "POST",
+  });
+}
+
+// --- Enterprise: Scheduled Maintenance Runs ---
+
+export type ScheduleAgent = "bump_deps" | "rebase" | "triage" | "review" | "fix";
+
+export interface ScheduledRunDTO {
+  id: string;
+  repo_id: string;
+  repo_full_name?: string | null;
+  agent: ScheduleAgent | string;
+  name: string;
+  cron_expr: string;
+  timezone: string;
+  enabled: boolean;
+  last_run_at?: string | null;
+  next_run_at?: string | null;
+  last_run_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TriggerScheduleResultDTO {
+  schedule_id: string;
+  run_id: string;
+  status: string;
+  next_run_at?: string | null;
+}
+
+export async function fetchSchedules(): Promise<ScheduledRunDTO[]> {
+  return requestJson<ScheduledRunDTO[]>("/api/v1/schedules");
+}
+
+export async function createSchedule(payload: {
+  repo_id: string;
+  agent: ScheduleAgent;
+  name: string;
+  cron_expr: string;
+  timezone: string;
+  enabled?: boolean;
+}): Promise<ScheduledRunDTO> {
+  return requestJson<ScheduledRunDTO>("/api/v1/schedules", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateSchedule(
+  scheduleId: string,
+  payload: {
+    repo_id?: string;
+    agent?: ScheduleAgent;
+    name?: string;
+    cron_expr?: string;
+    timezone?: string;
+    enabled?: boolean;
+  }
+): Promise<ScheduledRunDTO> {
+  return requestJson<ScheduledRunDTO>(`/api/v1/schedules/${scheduleId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteSchedule(scheduleId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/schedules/${scheduleId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function triggerSchedule(scheduleId: string): Promise<TriggerScheduleResultDTO> {
+  return requestJson<TriggerScheduleResultDTO>(`/api/v1/schedules/${scheduleId}/trigger`, {
+    method: "POST",
+  });
+}
+
+// --- Enterprise: Per-Tenant Custom Sandbox Runner ---
+
+export type CustomSandboxDriver = "docker" | "ecs" | "e2b";
+
+export interface SandboxRunnerConfigDTO {
+  id?: string | null;
+  driver: CustomSandboxDriver;
+  config_json: Record<string, unknown>;
+  has_secret: boolean;
+  secret_keys: string[];
+  enabled: boolean;
+  last_validated_at?: string | null;
+  last_validation_status?: string | null;
+  last_validation_error?: string | null;
+  updated_at?: string | null;
+}
+
+export interface SandboxRunnerTestResultDTO {
+  ok: boolean;
+  driver: CustomSandboxDriver;
+  status: string;
+  message: string;
+  validated_at: string;
+}
+
+export async function fetchSandboxRunnerConfig(): Promise<SandboxRunnerConfigDTO> {
+  return requestJson<SandboxRunnerConfigDTO>("/api/v1/settings/sandbox-runner");
+}
+
+export async function updateSandboxRunnerConfig(payload: {
+  driver: CustomSandboxDriver;
+  config_json: Record<string, unknown>;
+  secrets?: Record<string, string>;
+  enabled: boolean;
+}): Promise<SandboxRunnerConfigDTO> {
+  return requestJson<SandboxRunnerConfigDTO>("/api/v1/settings/sandbox-runner", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function testSandboxRunnerConfig(): Promise<SandboxRunnerTestResultDTO> {
+  return requestJson<SandboxRunnerTestResultDTO>("/api/v1/settings/sandbox-runner/test", {
+    method: "POST",
+  });
+}
+
+// --- Enterprise: SAML SSO & SCIM v2 Provisioning ---
+
+export interface SsoConfigDTO {
+  id?: string | null;
+  tenant_slug: string;
+  provider_name: string;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_x509_cert: string;
+  domains: string[];
+  enforce_sso: boolean;
+  enabled: boolean;
+  sp_entity_id: string;
+  sp_metadata_url: string;
+  acs_url: string;
+  scim_base_url: string;
+  updated_at?: string | null;
+}
+
+export interface ScimTokenDTO {
+  id: string;
+  name: string;
+  token_prefix: string;
+  last_used_at?: string | null;
+  revoked_at?: string | null;
+  created_at: string;
+}
+
+export interface CreatedScimTokenDTO extends ScimTokenDTO {
+  token: string;
+}
+
+export async function fetchSsoConfig(): Promise<SsoConfigDTO> {
+  return requestJson<SsoConfigDTO>("/api/v1/sso/config");
+}
+
+export async function updateSsoConfig(payload: {
+  provider_name: string;
+  idp_entity_id: string;
+  idp_sso_url: string;
+  idp_x509_cert: string;
+  domains: string[];
+  enforce_sso: boolean;
+  enabled: boolean;
+}): Promise<SsoConfigDTO> {
+  return requestJson<SsoConfigDTO>("/api/v1/sso/config", {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchScimTokens(): Promise<ScimTokenDTO[]> {
+  return requestJson<ScimTokenDTO[]>("/api/v1/sso/scim-tokens");
+}
+
+export async function createScimToken(name: string): Promise<CreatedScimTokenDTO> {
+  return requestJson<CreatedScimTokenDTO>("/api/v1/sso/scim-tokens", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function revokeScimToken(tokenId: string): Promise<void> {
+  await requestJson<void>(`/api/v1/sso/scim-tokens/${tokenId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function startSamlSsoByEmail(email: string): Promise<{ redirect_url: string; tenant_slug: string }> {
+  return requestJson<{ redirect_url: string; tenant_slug: string }>(
+    `/api/v1/sso/start?email=${encodeURIComponent(email)}&response_mode=json`
+  );
+}

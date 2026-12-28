@@ -1,6 +1,8 @@
 "use client";
 import { Select, Button, useToast } from "@repohive/ui-components";
 import { useToastState } from "@/components/ToastScope";
+import { SandboxRunnerPanel } from "@/components/SandboxRunnerPanel";
+import { SsoScimPanel } from "@/components/SsoScimPanel";
 
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -25,10 +27,10 @@ import { repositoryCapacity, repositoryManagementRequired, repositorySelectionGu
 import { MobileNotificationsCard } from "@/components/MobileNotificationsCard";
 import { triggerHaptic } from "@/lib/mobile-bridge";
 
-type TabId = "account" | "github" | "llm" | "runtime" | "danger";
+type TabId = "account" | "github" | "llm" | "runtime" | "runner" | "sso" | "danger";
 
 function parseTabParam(raw: string | null): TabId | null {
-  if (raw === "github" || raw === "llm" || raw === "runtime" || raw === "account" || raw === "danger") {
+  if (raw === "github" || raw === "llm" || raw === "runtime" || raw === "runner" || raw === "sso" || raw === "account" || raw === "danger") {
     return raw;
   }
   if (raw === "providers") return "llm";
@@ -238,6 +240,8 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
     { id: "github", label: "GitHub App & Webhooks" },
     { id: "llm", label: "LLM & BYOK Keys" },
     { id: "runtime", label: "Sandbox & Concurrency" },
+    { id: "runner", label: "Custom Runner" },
+    { id: "sso", label: "SSO & SCIM" },
     { id: "danger", label: "Danger Zone" },
   ];
 
@@ -525,6 +529,10 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
           </Button>
         </form>
       )}
+
+      {tab === "runner" && <SandboxRunnerPanel />}
+
+      {tab === "sso" && <SsoScimPanel />}
 
       {tab === "danger" && (
         <div className="rounded-xl border border-accent/40 bg-surface p-6 space-y-4">

@@ -5,7 +5,9 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
+  Bell,
   CheckSquare,
+  Clock,
   CreditCard,
   FolderGit2,
   KanbanSquare,
@@ -42,6 +44,8 @@ const NAV_ITEMS = [
   { href: "/dashboard/approvals", label: "Approvals", icon: CheckSquare },
   { href: "/dashboard/rollbacks", label: "Rollbacks", icon: RotateCcw },
   { href: "/dashboard/plans", label: "Plans", icon: KanbanSquare },
+  { href: "/dashboard/alerts", label: "Alerts", icon: Bell },
+  { href: "/dashboard/schedules", label: "Schedules", icon: Clock },
   { href: "/dashboard/team", label: "Team", icon: Users },
   { href: "/dashboard/billing", label: "Billing & Beta", icon: CreditCard },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },

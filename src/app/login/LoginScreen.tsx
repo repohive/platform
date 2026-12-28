@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Github } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
-import { authLogin, getGithubOAuthStartUrl } from "@/lib/api";
+import { authLogin, getGithubOAuthStartUrl, startSamlSsoByEmail } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { WORKSPACE_HOME, beginWorkspaceAuthAction, isReferencePagePath, workspaceReturnParam } from "@/lib/return-path";
 import { Button, useToast } from "@repohive/ui-components";
@@ -28,6 +28,9 @@ function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referen
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showSso, setShowSso] = useState(false);
+  const [ssoEmail, setSsoEmail] = useState("");
+  const [ssoLoading, setSsoLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const toast = useToast();
   // Transient sign-in feedback is announced as floating toasts.
@@ -191,6 +194,69 @@ function LoginForm({ adminHost, referenceReauth }: { adminHost: boolean; referen
             {loading ? "Signing in..." : "Sign in"}
           </Button>
         </form>
+
+        {!adminHost && (
+          <div className="pt-4 border-t border-line space-y-3">
+            {!showSso ? (
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => setShowSso(true)}
+                disabled={checkingSession || existingSession}
+              >
+                Sign in with SSO (SAML 2.0)
+              </Button>
+            ) : (
+              <form
+                className="space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setSsoLoading(true);
+                  setError(null);
+                  try {
+                    const res = await startSamlSsoByEmail(ssoEmail.trim());
+                    window.location.href = res.redirect_url;
+                  } catch (err) {
+                    setError(
+                      err instanceof Error
+                        ? err.message
+                        : "No SAML SSO workspace found for that work email."
+                    );
+                    setSsoLoading(false);
+                  }
+                }}
+              >
+                <div className="space-y-1.5">
+                  <label htmlFor="sso-email" className="block text-sm font-medium text-ink">
+                    Work Email for SAML SSO
+                  </label>
+                  <input
+                    id="sso-email"
+                    type="email"
+                    required
+                    value={ssoEmail}
+                    onChange={(e) => setSsoEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    className="rh-input rh-width-full"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="flex-1"
+                    disabled={ssoLoading}
+                  >
+                    {ssoLoading ? "Redirecting..." : "Continue with SSO"}
+                  </Button>
+                  <Button type="button" onClick={() => setShowSso(false)}>
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
       </div>
 
       {!adminHost && <p className="text-center text-sm text-muted">
