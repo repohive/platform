@@ -7,8 +7,8 @@ import { join } from "node:path";
 
 // Update both pins when reviewing an exported Core schema. Local generation
 // with an explicit path can preview the next schema before committing its pins.
-const revision = "eec4bdde6c8acf84ddcbd6e16142e553758653e8";
-const digest = "8e4dbfea758866555ab99d5ab668a61a7077fb14cb967d5dff5a8159da127bba";
+const revision = "213cbc24e0a2a46787cc265890fe5d762709d7b8";
+const digest = "7b4277fc32be2bc06a5c8ce9c6584b5611f10a393e324f26c389e408f50698d3";
 async function download() {
   const response = await fetch("https://raw.githubusercontent.com/repohive/core/" +
     revision + "/packages/contracts/openapi.json", { signal: AbortSignal.timeout(20000) });
