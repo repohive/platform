@@ -154,6 +154,7 @@ function AlertsContent() {
       </div>
 
       <form
+        noValidate
         onSubmit={handleCreate}
         className="rounded-xl border border-line bg-surface p-6 space-y-4"
       >
@@ -214,8 +215,9 @@ function AlertsContent() {
                 <button
                   key={ev.key}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleFormEvent(ev.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                  className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
                     active
                       ? "border-accent bg-accent/10 text-ink"
                       : "border-line bg-stone text-muted hover:text-ink"

@@ -152,7 +152,14 @@ function SchedulesContent() {
         </p>
       </div>
 
+      <FeatureGate
+        feature="scheduled_runs"
+        title="Scheduled Maintenance Runs"
+        description="Run Triage, Bump Deps, Rebase, Review, or Fix on a recurring cron schedule. Upgrade your plan or opt into the beta program in Billing to unlock."
+      >
+      <div className="space-y-6">
       <form
+        noValidate
         onSubmit={handleCreate}
         className="rounded-xl border border-line bg-surface p-6 space-y-4"
       >
@@ -340,6 +347,8 @@ function SchedulesContent() {
           ))
         )}
       </div>
+      </div>
+      </FeatureGate>
     </div>
   );
 }

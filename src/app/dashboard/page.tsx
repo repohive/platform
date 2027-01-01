@@ -148,7 +148,7 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
           </div>
         </div>
         <div className="rh-card rh-card-padding-lg">
-          <div className="text-xs text-muted">Self-Dogfooding</div>
+          <div className="text-xs text-muted">Self-Maintenance</div>
           <div className="font-display text-4xl text-ink mt-1">
             {setup?.self_dogfood_active ? "Active" : "Off"}
           </div>
@@ -166,7 +166,32 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
             View all runs →
           </Link>
         </div>
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-stone">
+          {runs.slice(0, 6).map((run) => (
+            <Link
+              key={run.id}
+              href={`/dashboard/runs/${run.id}`}
+              className="block p-4 space-y-1.5 hover:bg-paper/60 transition-colors"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold uppercase text-ink">{run.agent}</span>
+                <span
+                  className={`inline-block px-2 py-0.5 rounded font-mono text-xs ${
+                    run.status === "DONE"
+                      ? "bg-ok/10 text-ok"
+                      : run.status === "FAILED"
+                        ? "bg-accent/10 text-accent"
+                        : "bg-stone text-muted"
+                  }`}
+                >
+                  {run.status}
+                </span>
+              </div>
+              <div className="text-xs text-muted">{run.trigger} · {run.base_sha.slice(0, 8)}</div>
+            </Link>
+          ))}
+        </div>
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-stone bg-paper text-xs text-muted">

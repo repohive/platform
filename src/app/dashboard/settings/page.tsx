@@ -45,7 +45,20 @@ function WorkspaceSettingsContent({ initialViewer }: { initialViewer: WorkspaceV
   useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const searchParams = useSearchParams();
   const { session, logout } = useAuth();
-  const [tab, setTab] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
+  const [tab, setTabState] = useState<TabId>(() => parseTabParam(searchParams.get("tab")) ?? "account");
+  const setTab = (next: TabId) => {
+    setTabState(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url);
+    }
+  };
+  useEffect(() => {
+    const fromUrl = parseTabParam(searchParams.get("tab"));
+    if (fromUrl && fromUrl !== tab) setTabState(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
   const [status, setStatus] = useState<SetupStatusDTO | null>(null);
   const [entitlement, setEntitlement] = useState<EntitlementsResponseDTO | null>(null);
   const [ws, setWs] = useState<WorkspaceSettingsDTO | null>(null);

@@ -32,6 +32,8 @@ export function TeamManagementPanel() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<TeamRole>("maintainer");
   const [creating, setCreating] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState<TeamMemberDTO | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [latestUrl, setLatestUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [, setNotice] = useToastState("success");
@@ -105,13 +107,18 @@ export function TeamManagementPanel() {
   }
 
   async function handleRemove(member: TeamMemberDTO) {
+    if (member.role === "owner") return;
     setError(null);
+    setRemovingId(member.user_id);
     try {
       await removeTeamMember(member.user_id);
       setMembers((prev) => prev.filter((m) => m.user_id !== member.user_id));
+      setConfirmRemove(null);
       setNotice(`Removed ${member.email} from the workspace.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to remove member.");
+    } finally {
+      setRemovingId(null);
     }
   }
 
@@ -188,7 +195,72 @@ export function TeamManagementPanel() {
               </h2>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-stone">
+            {members.map((m) => (
+              <div key={m.user_id} className="p-4 space-y-2.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-ink break-words">{m.name || m.email}</div>
+                    <div className="font-mono text-xs text-muted break-all">{m.email}</div>
+                  </div>
+                  <span className="font-mono text-xs uppercase px-2 py-0.5 rounded bg-stone text-ink shrink-0">
+                    {m.role}
+                  </span>
+                </div>
+                {isOwner && m.role !== "owner" && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="w-36">
+                      <Select
+                        aria-label={`Role for ${m.email}`}
+                        size="sm"
+                        fullWidth
+                        value={m.role}
+                        onValueChange={(v) => {
+                          if (v && v !== m.role) void handleRoleChange(m.user_id, v as TeamRole);
+                        }}
+                        options={ROLE_OPTIONS}
+                      />
+                    </div>
+                    {confirmRemove?.user_id === m.user_id ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          className="min-h-[44px]"
+                          type="button"
+                          disabled={removingId === m.user_id}
+                          onClick={() => void handleRemove(m)}
+                        >
+                          {removingId === m.user_id ? "Removing..." : "Confirm remove"}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="min-h-[44px]"
+                          type="button"
+                          onClick={() => setConfirmRemove(null)}
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        className="min-h-[44px]"
+                        type="button"
+                        onClick={() => setConfirmRemove(m)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-stone text-xs font-mono uppercase text-muted border-b border-line">
                 <tr>
@@ -236,15 +308,42 @@ export function TeamManagementPanel() {
                       </td>
                       {isOwner && (
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            type="button"
-                            onClick={() => void handleRemove(m)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remove
-                          </Button>
+                          {m.role === "owner" ? (
+                            <span className="font-mono text-xs text-muted">Workspace owner</span>
+                          ) : confirmRemove?.user_id === m.user_id ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="danger"
+                                className="min-h-[44px]"
+                                type="button"
+                                disabled={removingId === m.user_id}
+                                onClick={() => void handleRemove(m)}
+                              >
+                                {removingId === m.user_id ? "Removing..." : "Confirm"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="min-h-[44px]"
+                                type="button"
+                                onClick={() => setConfirmRemove(null)}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              className="min-h-[44px]"
+                              type="button"
+                              onClick={() => setConfirmRemove(m)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remove
+                            </Button>
+                          )}
                         </td>
                       )}
                     </tr>

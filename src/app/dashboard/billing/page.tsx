@@ -18,6 +18,8 @@ import {
   type PlanHint,
 } from "@/lib/billing-plan";
 import { PlanBadge, useEntitlements } from "@/components/FeatureGate";
+import { notifyExternalFlowComplete, openExternalFlowTab, subscribeExternalFlowComplete } from "@/lib/external-flow";
+import { subscribeWorkspaceResume } from "@/lib/workspace-resume";
 import { Button } from "@repohive/ui-components";
 
 const PLAN_CARDS: Array<{
@@ -53,7 +55,9 @@ const PLAN_CARDS: Array<{
 ];
 
 export default function BillingBetaPage() {
-  const { entitlements, loading, switchPlan, setBeta } = useEntitlements();
+  const { entitlements, loading, refresh: refreshEntitlements, switchPlan, setBeta } = useEntitlements();
+  const [waitingStripe, setWaitingStripe] = useState(false);
+  const [canCloseTab, setCanCloseTab] = useState(false);
   const [busyPlan, setBusyPlan] = useState<PlanTier | null>(null);
   const [busyBeta, setBusyBeta] = useState<string | null>(null);
   const [, setNotice] = useToastState("success");
@@ -66,14 +70,39 @@ export default function BillingBetaPage() {
     const params = new URLSearchParams(window.location.search);
     setRequestedPlan(parsePlanHint(params.get("plan")));
     const checkout = params.get("checkout");
-    if (checkout === "success") setCheckoutResult("success");
-    else if (checkout === "cancel" || checkout === "cancelled") setCheckoutResult("cancel");
-  }, []);
+    if (checkout === "success") {
+      setCheckoutResult("success");
+      notifyExternalFlowComplete("stripe-checkout");
+      if (window.opener) setCanCloseTab(true);
+    } else if (checkout === "cancel" || checkout === "cancelled") {
+      setCheckoutResult("cancel");
+    }
+    const unsub = subscribeExternalFlowComplete((ev) => {
+      if (ev.kind === "stripe-checkout" || ev.kind === "stripe-portal") {
+        setWaitingStripe(false);
+        void refreshEntitlements();
+      }
+    });
+    const resume = subscribeWorkspaceResume(() => {
+      if (waitingStripe) {
+        setWaitingStripe(false);
+        void refreshEntitlements();
+      }
+    }, { minIntervalMs: 2_000 });
+    return () => {
+      unsub();
+      resume.unsubscribe();
+    };
+  }, [refreshEntitlements, waitingStripe]);
 
   function finishBilling(result: { url: string | null; self_hosted: boolean }, action: "checkout" | "portal") {
     const outcome = billingRedirectOutcome(result, action);
     if (outcome.kind === "redirect") {
-      window.location.assign(outcome.url);
+      if (openExternalFlowTab(outcome.url)) {
+        setWaitingStripe(true);
+      } else {
+        window.location.assign(outcome.url);
+      }
       return;
     }
     if (outcome.kind === "notice") setNotice(outcome.message);
@@ -142,13 +171,29 @@ export default function BillingBetaPage() {
 
   return (
     <div className="space-y-7">
+      {canCloseTab && (
+        <div role="status" className="rounded-xl border border-ok/40 bg-ok/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+          <span><strong>Done!</strong> Your billing update is complete. You can close this tab and return to RepoHive.</span>
+          <Button variant="secondary" size="sm" className="min-h-[44px]" type="button" onClick={() => window.close()}>
+            Close tab
+          </Button>
+        </div>
+      )}
+      {waitingStripe && (
+        <div role="status" className="rounded-xl border border-line-strong bg-stone px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+          <span>Waiting for Stripe in the new tab. This page will refresh automatically once you return.</span>
+          <Button variant="secondary" size="sm" className="min-h-[44px]" type="button" onClick={() => { setWaitingStripe(false); void refreshEntitlements(); }}>
+            Refresh plan
+          </Button>
+        </div>
+      )}
       <div className="rh-display-flex-row rh-flex-wrap rh-items-end rh-justify-between rh-gap-16">
         <div>
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             {selfHosted ? "License, Entitlements & Early Access" : "Plans, Entitlements & Early Access"}
           </p>
-          <h1 className="font-display text-3xl text-ink mt-1">
-            {selfHosted ? "Self-Hosted (MIT)" : "Billing, Paywalls & Beta Program"}
+          <h1 className="font-display text-2xl sm:text-3xl text-ink mt-1">
+            {selfHosted ? "Self-Hosted (MIT)" : "Plans & Billing"}
           </h1>
           <p className="text-sm text-muted mt-1">
             {selfHosted
