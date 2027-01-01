@@ -243,8 +243,8 @@ export function FeatureGate({
             <p className="text-sm text-muted mt-1.5 max-w-2xl leading-relaxed">
               {description ?? feat.description}
             </p>
-            <p className="text-xs font-mono text-muted mt-2">
-              Feature key: <span className="text-ink">{feat.key}</span> · Enforced server-side via HTTP 402
+            <p className="text-xs text-muted mt-2">
+              Included on the <span className="font-medium text-ink">{feat.required_plan}</span> plan and higher.
             </p>
           </div>
         </div>
@@ -299,6 +299,29 @@ export function KillSwitchBanner() {
   );
 }
 
+export function useAgentEntitlement(agent: string): { allowed: boolean; requiredPlan: string; reason?: string } {
+  const { entitlements } = useEntitlements();
+  const agentsMap = (entitlements as { agents?: Record<string, { allowed: boolean; required_plan?: string; reason?: string }> } | null)?.agents;
+  if (agentsMap && agentsMap[agent]) {
+    return {
+      allowed: agentsMap[agent].allowed,
+      requiredPlan: (agentsMap[agent].required_plan || "TEAM").toUpperCase(),
+      reason: agentsMap[agent].reason,
+    };
+  }
+  if (agent === "plan" || agent === "build") {
+    const feat = entitlements?.features?.["plan_and_build"];
+    if (feat) {
+      return {
+        allowed: feat.allowed,
+        requiredPlan: (feat.required_plan || "TEAM").toUpperCase(),
+        reason: feat.description ?? "Plan & Build requires the Team plan or higher.",
+      };
+    }
+  }
+  return { allowed: true, requiredPlan: "FREE" };
+}
+
 export function KillSwitchSidebarControl() {
   const { entitlements, killSwitch, toggleKillSwitch } = useEntitlements();
   const [busy, setBusy] = useState(false);
@@ -309,11 +332,11 @@ export function KillSwitchSidebarControl() {
     return (
       <Link
         href="/dashboard/billing"
-        className="rh-button rh-button-sm rh-justify-between mx-3 mb-2 flex"
+        className="rh-button rh-button-sm rh-justify-between mx-3 mb-2 flex min-h-[44px]"
       >
         <span className="flex items-center gap-2">
-          <ShieldAlert className="h-3.5 w-3.5 text-muted" />
-          <span>Kill Switch</span>
+          <ShieldAlert className="h-4 w-4 text-muted" />
+          <span>Emergency Pause</span>
         </span>
         <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-stone border border-line-strong">
           TEAM
@@ -323,31 +346,40 @@ export function KillSwitchSidebarControl() {
   }
 
   return (
-    <Button
-      variant="primary"
-      size="sm"
-      className="mx-3 mb-2"
-      type="button"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await toggleKillSwitch(
-            !active,
-            !active ? "Emergency halt engaged from dashboard control bar" : undefined
-          );
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <span className="flex items-center gap-2">
-        <AlertOctagon className="h-3.5 w-3.5" />
-        <span>{active ? "Kill Switch: HALTED" : "Emergency Kill Switch"}</span>
-      </span>
-      <span className="font-mono text-[10px] uppercase opacity-80">
-        {busy ? "..." : active ? "ON" : "ARMED"}
-      </span>
-    </Button>
+    <div className="mx-3 mb-2 rounded-lg border border-line bg-paper p-2.5 space-y-2">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-1.5 font-medium text-ink">
+          <span
+            className={`h-2 w-2 rounded-full ${active ? "bg-accent" : "bg-ok"}`}
+            aria-hidden="true"
+          />
+          {active ? "Bots halted" : "Bots running"}
+        </span>
+        <span className="font-mono text-[10px] uppercase text-muted">
+          {active ? "PAUSED" : "LIVE"}
+        </span>
+      </div>
+      <Button
+        variant={active ? "primary" : "secondary"}
+        size="sm"
+        className="w-full min-h-[44px] justify-center"
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await toggleKillSwitch(
+              !active,
+              !active ? "Workspace bots paused from dashboard controls" : undefined
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <AlertOctagon className="h-4 w-4" />
+        <span>{busy ? "Updating..." : active ? "Resume bots" : "Pause all bots"}</span>
+      </Button>
+    </div>
   );
 }

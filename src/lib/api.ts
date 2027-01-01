@@ -681,6 +681,11 @@ export interface ApprovalItemDTO {
   checks: string[];
   created_at: string;
   decision: "pending" | "approved" | "rejected";
+  patch?: string | null;
+  files_changed?: string[];
+  model?: string | null;
+  small_model_warning?: string | null;
+  decision_note?: string | null;
 }
 
 export async function fetchEntitlements(options?: { force?: boolean }): Promise<EntitlementsResponseDTO> {
@@ -843,8 +848,9 @@ export async function executeRollback(
   });
 }
 
-export async function fetchApprovals(): Promise<ApprovalItemDTO[]> {
-  return requestJson<ApprovalItemDTO[]>("/api/v1/approvals");
+export async function fetchApprovals(status?: "pending" | "decided" | "all"): Promise<ApprovalItemDTO[]> {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+  return requestJson<ApprovalItemDTO[]>(`/api/v1/approvals${qs}`);
 }
 
 export async function decideApproval(
@@ -986,6 +992,7 @@ export interface TeamInvitePreviewDTO {
   valid: boolean;
   email?: string;
   role?: string;
+  workspace_name?: string;
   tenant_name?: string;
   tenant_slug?: string;
   expires_at?: string;
@@ -1284,5 +1291,189 @@ export async function revokeScimToken(tokenId: string): Promise<void> {
 export async function startSamlSsoByEmail(email: string): Promise<{ redirect_url: string; tenant_slug: string }> {
   return requestJson<{ redirect_url: string; tenant_slug: string }>(
     `/api/v1/sso/start?email=${encodeURIComponent(email)}&response_mode=json`
+  );
+}
+
+// --- Bulk-fix 2027-01-01 API Contract Extensions ---
+
+export async function verifyEmail(token: string): Promise<{ status: string; email?: string }> {
+  invalidateAuthCache();
+  return requestJson<{ status: string; email?: string }>("/api/v1/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export interface ProviderStatusDTO {
+  provider: "openai" | "anthropic" | "openrouter";
+  configured: boolean;
+  last4?: string | null;
+  key_hint?: string | null;
+  status: "not_set" | "saved" | "verified" | "failed";
+  verified_at?: string | null;
+  last_error?: string | null;
+}
+
+export interface AgentEntitlementDTO {
+  agent: string;
+  allowed: boolean;
+  required_plan?: string | null;
+  feature_key?: string | null;
+  reason?: string | null;
+}
+
+export type ActivationStatus =
+  | "not_activated"
+  | "activation_pr_open"
+  | "active"
+  | "not_merged"
+  | "drifted"
+  | "invalid_config"
+  | "app_access_lost";
+
+export interface StackDetectionDTO {
+  repo_id: string;
+  full_name: string;
+  stack: "node-npm" | "node-pnpm" | "node-yarn" | "node-bun" | "python-uv" | "go" | "rust" | "custom";
+  base_image: string;
+  setup_commands: string[];
+  verify_setup: string | null;
+  verify_commands: string[];
+  network_allowlist: string[];
+  has_dependencies: boolean;
+  has_lockfile: boolean;
+  detected_files: string[];
+  reasons: string[];
+}
+
+export async function deleteLlmProviderKey(
+  provider: "openai" | "anthropic" | "openrouter",
+): Promise<WorkspaceSettingsDTO> {
+  return requestJson<WorkspaceSettingsDTO>(`/api/v1/settings/llm/${encodeURIComponent(provider)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function detectRepoStack(repoId: string): Promise<StackDetectionDTO> {
+  return requestJson<StackDetectionDTO>(`/api/v1/repos/${encodeURIComponent(repoId)}/detect-stack`, {
+    method: "POST",
+  });
+}
+
+export async function fetchRepoDetail(repoId: string): Promise<Repository> {
+  return requestJson<Repository>(`/api/v1/repos/${encodeURIComponent(repoId)}`);
+}
+
+export async function checkRepoHealth(repoId: string): Promise<Repository> {
+  return requestJson<Repository>(`/api/v1/repos/${encodeURIComponent(repoId)}/check-health`, {
+    method: "POST",
+  });
+}
+
+export async function recreateActivationPr(repoId: string): Promise<{ pr_url?: string; pr_number?: number; detail?: string }> {
+  return requestJson<{ pr_url?: string; pr_number?: number; detail?: string }>(
+    `/api/v1/repos/${encodeURIComponent(repoId)}/recreate-activation-pr`,
+    { method: "POST" },
+  );
+}
+
+export interface PlanBoardSummaryDTO {
+  id: string;
+  repo_id: string;
+  repo_full_name: string;
+  issue_number: number;
+  issue_title: string;
+  issue_url: string;
+  plan_run_id: string | null;
+  status: "pending_approval" | "approved" | "in_progress" | "done";
+  auto_run_next: boolean;
+  total_tasks: number;
+  approved_tasks: number;
+  done_tasks: number;
+  in_progress_tasks: number;
+  created_at: string;
+}
+
+export interface PlanTaskDetailDTO {
+  id: string;
+  board_id: string;
+  repo_id: string;
+  issue_number: number;
+  key: string;
+  title: string;
+  description: string;
+  file_scope: string[];
+  depends_on: string[];
+  status: "proposed" | "approved" | "in_progress" | "done" | "failed";
+  ready_to_build: boolean;
+  blocked_by: string[];
+  latest_run_id: string | null;
+  latest_run_status: string | null;
+  pr_number: number | null;
+  pr_url: string | null;
+  pr_merged: boolean;
+  can_mark_done: boolean;
+}
+
+export interface PlanBoardDetailDTO extends PlanBoardSummaryDTO {
+  tasks: PlanTaskDetailDTO[];
+}
+
+export async function fetchPlanBoards(): Promise<PlanBoardSummaryDTO[]> {
+  return requestJson<PlanBoardSummaryDTO[]>("/api/v1/plan-boards");
+}
+
+export async function fetchPlanBoard(boardId: string): Promise<PlanBoardDetailDTO> {
+  return requestJson<PlanBoardDetailDTO>(`/api/v1/plan-boards/${encodeURIComponent(boardId)}`);
+}
+
+export async function updatePlanBoard(
+  boardId: string,
+  payload: { auto_run_next?: boolean },
+): Promise<PlanBoardDetailDTO> {
+  return requestJson<PlanBoardDetailDTO>(`/api/v1/plan-boards/${encodeURIComponent(boardId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function approveAllPlanTasks(boardId: string): Promise<PlanBoardDetailDTO> {
+  return requestJson<PlanBoardDetailDTO>(`/api/v1/plan-boards/${encodeURIComponent(boardId)}/approve-all`, {
+    method: "POST",
+  });
+}
+
+export async function createBoardTask(
+  boardId: string,
+  payload: { key?: string; title: string; description?: string; file_scope?: string[]; depends_on?: string[] },
+): Promise<PlanTaskDetailDTO> {
+  return requestJson<PlanTaskDetailDTO>(`/api/v1/plan-boards/${encodeURIComponent(boardId)}/tasks`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateBoardTask(
+  boardId: string,
+  taskId: string,
+  payload: { title?: string; description?: string; file_scope?: string[]; depends_on?: string[]; status?: string },
+): Promise<PlanTaskDetailDTO> {
+  return requestJson<PlanTaskDetailDTO>(
+    `/api/v1/plan-boards/${encodeURIComponent(boardId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: "PATCH", body: JSON.stringify(payload) },
+  );
+}
+
+export async function deleteBoardTask(boardId: string, taskId: string): Promise<void> {
+  await requestJson<void>(
+    `/api/v1/plan-boards/${encodeURIComponent(boardId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function runBoardTaskBuild(boardId: string, taskId: string): Promise<{ id: string; status: string }> {
+  return requestJson<{ id: string; status: string }>(
+    `/api/v1/plan-boards/${encodeURIComponent(boardId)}/tasks/${encodeURIComponent(taskId)}/run-build`,
+    { method: "POST" },
   );
 }
