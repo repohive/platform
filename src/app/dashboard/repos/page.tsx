@@ -15,7 +15,10 @@ import {
   Wand2,
 } from "lucide-react";
 import {
+  checkRepoHealth,
   deactivateRepository,
+  syncGithubInstallations,
+  type ActivationStatus,
   fetchPolicyHistory,
   notifySetupUpdated,
   pauseRepository,
@@ -32,6 +35,7 @@ import {
   type RepositoryWorkspace, type WorkspaceViewer,
 } from "@/lib/repository-capacity";
 import { useAuth } from "@/lib/auth";
+import { subscribeWorkspaceResume } from "@/lib/workspace-resume";
 import { Button } from "@repohive/ui-components";
 
 export default function ActiveReposPage() {
@@ -85,12 +89,13 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
   useEffect(() => {
     const recheck = () => { void load(); };
     recheck();
-    window.addEventListener("focus", recheck);
-    window.addEventListener("storage", recheck);
+    const resume = subscribeWorkspaceResume(() => { void load(); });
+    const onStorage = () => { resume.markRefreshed(); void load(); };
+    window.addEventListener("storage", onStorage);
     return () => {
       readVersion.current += 1;
-      window.removeEventListener("focus", recheck);
-      window.removeEventListener("storage", recheck);
+      resume.unsubscribe();
+      window.removeEventListener("storage", onStorage);
     };
   }, [load]);
 
@@ -235,19 +240,41 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
             Choose which connected repositories run bots, pause them, or restore earlier policy versions.
           </p>
         </div>
-        {viewer.canManageRepositories && <div className="flex items-center gap-2.5">
-          <Link
-            href="/dashboard/settings?tab=github"
-            className="rh-button rh-button-primary rh-button-sm rh-gap-6"
+        {viewer.canManageRepositories && <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="min-h-[44px]"
+            type="button"
+            disabled={busyRepoId === "sync"}
+            onClick={async () => {
+              setBusyRepoId("sync");
+              try {
+                await syncGithubInstallations();
+                setNotice("Synced GitHub installations and repositories.");
+                await load();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not sync repositories.");
+              } finally {
+                setBusyRepoId(null);
+              }
+            }}
           >
-            <Wand2 className="h-3.5 w-3.5" />
+            <RefreshCw className="h-4 w-4" />
+            {busyRepoId === "sync" ? "Syncing..." : "Re-sync repositories"}
+          </Button>
+          <Link
+            href="/dashboard/setup?step=repos"
+            className="rh-button rh-button-primary rh-button-sm rh-gap-6 min-h-[44px]"
+          >
+            <Wand2 className="h-4 w-4" />
             Connect Repository
           </Link>
         </div>}
       </div>
 
-      {/* Top Operational KPIs + Kill Switch Card */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {/* Top Operational KPIs */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="rh-card rh-card-padding-md">
           <div className="font-mono text-[11px] uppercase text-muted mb-2">Repository Allowance</div>
           <RepositoryCapacityState capacity={capacity} loading={loading} showManageLink={false} onRefresh={() => void load()} />
@@ -268,38 +295,7 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
             <span className="text-xs font-mono font-normal text-muted">sandboxes</span>
           </div>
         </div>
-        <div className="rounded-xl border border-line bg-surface p-4 flex flex-col justify-between">
-          <div className="rh-display-flex-row rh-items-center rh-justify-between">
-            <span className="font-mono text-[11px] uppercase text-muted">Global Kill Switch</span>
-            <AlertOctagon
-              className={`h-4 w-4 ${killSwitch?.active ? "text-accent" : "text-ok"}`}
-            />
-          </div>
-          {canKillSwitch ? (
-            <Button
-              variant={killSwitch?.active ? "primary" : "default"}
-              size="sm"
-              className="mt-2 w-full"
-              type="button"
-              onClick={() => {
-                void requireWorkspaceViewer(viewer).then(() => {
-                  if (alive.current) return toggleKillSwitch(
-                    !killSwitch?.active, !killSwitch?.active ? "Halted from Active Repos Control Center" : undefined,
-                  );
-                }).catch(() => { if (alive.current) setError("Could not confirm the workspace or update the kill switch."); });
-              }}
-            >
-              {killSwitch?.active ? "HALTED — Click to Resume" : "Engage Emergency Halt"}
-            </Button>
-          ) : (
-            <Link
-              href="/dashboard/billing"
-              className="mt-2 inline-flex items-center gap-1 text-xs font-mono text-accent hover:underline"
-            >
-              <Lock className="h-3 w-3" /> Unlock on TEAM plan
-            </Link>
-          )}
-        </div>
+
       </div>
 
       {/* Repo Cards */}
@@ -336,8 +332,10 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                       <FolderGit2 className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
-                      <h2 className="font-mono text-sm font-semibold text-ink truncate">
-                        {repo.full_name}
+                      <h2 className="font-mono text-sm font-semibold text-ink break-all">
+                        <Link href={`/dashboard/repos/${repo.id}`} className="hover:text-accent hover:underline">
+                          {repo.full_name}
+                        </Link>
                       </h2>
                       <div className="text-xs text-muted font-mono">
                         branch: {repo.default_branch} · {repo.is_private ? "private" : "public"}
@@ -383,16 +381,44 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                   </p>
                 )}
 
-                {repo.enabled && <div className="rh-display-flex-row rh-flex-wrap rh-gap-6">
-                  {["triage", "review", "fix", "bump_deps", "rebase"].map((ag) => (
-                    <span
-                      key={ag}
-                      className="px-2 py-0.5 rounded bg-paper border border-line font-mono text-[11px] text-muted"
-                    >
-                      {ag}
-                    </span>
-                  ))}
-                </div>}
+                {repo.enabled && (() => {
+                  const ext = repo as Repository & {
+                    deployed_agents?: Record<string, boolean>;
+                    activation_status?: ActivationStatus;
+                    gated_agents_enabled?: string[];
+                  };
+                  const agents = ext.deployed_agents
+                    ? Object.entries(ext.deployed_agents)
+                    : [["triage", true], ["review", true], ["fix", true], ["bump_deps", true], ["rebase", true]] as [string, boolean][];
+                  return (
+                    <div className="space-y-2">
+                      {ext.activation_status && ext.activation_status !== "active" && (
+                        <p className="text-xs text-accent-deep bg-accent/10 border border-accent/30 rounded px-2.5 py-1.5 font-mono">
+                          Health: {ext.activation_status.replaceAll("_", " ")}
+                        </p>
+                      )}
+                      {ext.gated_agents_enabled && ext.gated_agents_enabled.length > 0 && (
+                        <p className="text-xs text-ink bg-warn/10 border border-warn/40 rounded px-2.5 py-1.5">
+                          Plan mismatch: <span className="font-mono">{ext.gated_agents_enabled.join(", ")}</span> enabled in policy above current plan.
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {agents.map(([ag, on]) => (
+                          <span
+                            key={ag}
+                            className={`px-2 py-0.5 rounded border font-mono text-[11px] ${
+                              on
+                                ? "bg-ok/10 border-ok/30 text-ok"
+                                : "bg-paper border-line text-muted line-through opacity-70"
+                            }`}
+                          >
+                            {ag}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="pt-3 border-t border-stone flex flex-wrap items-center justify-between gap-2">
@@ -412,8 +438,15 @@ function WorkspaceRepositories({ initialViewer }: { initialViewer: WorkspaceView
                         : "Pause Bots"}
                   </Button>}
 
+                  <Link
+                    href={`/dashboard/repos/${repo.id}`}
+                    className="rh-button rh-button-secondary rh-button-sm min-h-[44px]"
+                  >
+                    Details &amp; Health
+                  </Link>
                   <Button
                     size="sm"
+                    className="min-h-[44px]"
                     type="button"
                     onClick={() => openHistory(repo)}
                   >
