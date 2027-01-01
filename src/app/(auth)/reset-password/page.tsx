@@ -65,7 +65,7 @@ function ResetPasswordForm() {
             </Link>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form noValidate onSubmit={onSubmit} className="space-y-4">
             {!initialToken && (
               <div className="space-y-1.5">
                 <label htmlFor="rp-token" className="block text-sm font-medium text-ink">

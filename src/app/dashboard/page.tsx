@@ -8,6 +8,7 @@ import { RepositoryCapacityState } from "@/components/RepositoryCapacityState";
 import { readRepositoryWorkspace, requireWorkspaceViewer, workspaceViewer, type RepositoryWorkspace, type WorkspaceViewer } from "@/lib/repository-capacity";
 import type { AgentRun } from "@/lib/demo-data";
 import { useAuth } from "@/lib/auth";
+import { subscribeWorkspaceResume } from "@/lib/workspace-resume";
 
 export default function DashboardOverviewPage() {
   const { session } = useAuth();
@@ -41,12 +42,16 @@ function WorkspaceOverview({ initialViewer, session }: { initialViewer: Workspac
       if (auth && generation === sequence.current) setRuns(recent.data.filter(run => run.tenant_id === viewer.tenantId));
     }
     void reload();
-    window.addEventListener("focus", reload);
-    window.addEventListener("storage", reload);
+    const resume = subscribeWorkspaceResume(() => { void reload(); });
+    const onStorage = () => {
+      resume.markRefreshed();
+      void reload();
+    };
+    window.addEventListener("storage", onStorage);
     return () => {
       sequence.current += 1;
-      window.removeEventListener("focus", reload);
-      window.removeEventListener("storage", reload);
+      resume.unsubscribe();
+      window.removeEventListener("storage", onStorage);
     };
   }, [viewer]);
 

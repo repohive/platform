@@ -48,7 +48,7 @@ function ForgotPasswordForm() {
             </Link>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form noValidate onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="fp-email" className="block text-sm font-medium text-ink">
                 Email
@@ -56,8 +56,7 @@ function ForgotPasswordForm() {
               <input
                 id="fp-email"
                 type="email"
-                required
-                autoComplete="email"
+                                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.dev"

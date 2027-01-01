@@ -62,7 +62,7 @@ function TelemetryCard() {
   const rows = [
     { icon: KeyRound, title: "BYOK-only", detail: "Your model keys stay yours" },
     { icon: Box, title: "Sandboxed PRs", detail: "Every change runs in isolation" },
-    { icon: ShieldCheck, title: "Policy-gated merges", detail: "Nothing merges without approval" },
+    { icon: ShieldCheck, title: "Policy-gated PRs", detail: "Changes follow your repo policy" },
   ];
   return (
     <div className="auth-telemetry rounded-xl border border-line bg-surface/90 backdrop-blur-sm shadow-sm">

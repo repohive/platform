@@ -46,20 +46,23 @@ export function workspaceOriginForHost(value: string | undefined, host: string |
   }
 }
 
-function cookieSession(value: string | null): { token: string; tenant: string } | null {
-  if (!value || value.length > 8192 || /[\r\n,]/u.test(value)) return null;
-  let session: { token: string; tenant: string } | null = null;
+function cookieSessions(value: string | null): { token: string; tenant: string }[] {
+  if (!value || value.length > 8192 || /[\r\n,]/u.test(value)) return [];
+  const sessions: { token: string; tenant: string }[] = [];
+  const seen = new Set<string>();
   for (const part of value.split(";")) {
     const equals = part.indexOf("=");
     if (equals < 0) continue;
     if (part.slice(0, equals).trim() !== COOKIE) continue;
-    if (session) return null;
     const token = part.slice(equals + 1).trim();
     const match = SESSION.exec(token);
-    if (!match) return null;
-    session = { token, tenant: match[1] };
+    if (!match) continue;
+    if (seen.has(token)) continue;
+    seen.add(token);
+    sessions.push({ token, tenant: match[1] });
+    if (sessions.length >= 4) break;
   }
-  return session;
+  return sessions;
 }
 
 function plainObject(value: unknown): Record<string, unknown> | null {
@@ -115,15 +118,12 @@ export function createWorkspaceSessionResolver(
     pending ??= verifyCoreWorkspaceSession(cookieHeader, coreOrigin, scope, fetchSession);
 }
 
-export async function verifyCoreWorkspaceSession(
-  cookieHeader: string | null,
+async function verifySingleSession(
+  session: { token: string; tenant: string },
   coreOrigin: string,
   scope: keyof typeof BOUNDS,
-  fetchSession: typeof fetch = fetch,
+  fetchSession: typeof fetch,
 ): Promise<SessionKind> {
-  const session = cookieSession(cookieHeader);
-  if (!session) return "anonymous";
-
   try {
     const bounds = BOUNDS[scope];
     // Send only the one recognized cookie to the configured Core service.
@@ -160,4 +160,28 @@ export async function verifyCoreWorkspaceSession(
   } catch {
     return "unavailable";
   }
+}
+
+export async function verifyCoreWorkspaceSession(
+  cookieHeader: string | null,
+  coreOrigin: string,
+  scope: keyof typeof BOUNDS,
+  fetchSession: typeof fetch = fetch,
+): Promise<SessionKind> {
+  const candidates = cookieSessions(cookieHeader);
+  if (candidates.length === 0) return "anonymous";
+
+  // OF-67: If both host-only and parent-domain repohive_session cookies exist,
+  // try each unique candidate and prefer the valid session instead of failing closed.
+  let sawRevoked = false;
+  let sawUnavailable = false;
+  for (const session of candidates) {
+    const kind = await verifySingleSession(session, coreOrigin, scope, fetchSession);
+    if (kind === "verified") return "verified";
+    if (kind === "revoked") sawRevoked = true;
+    else if (kind === "unavailable") sawUnavailable = true;
+  }
+  if (sawUnavailable) return "unavailable";
+  if (sawRevoked) return "revoked";
+  return "anonymous";
 }

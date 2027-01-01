@@ -100,16 +100,34 @@ test("both consumers use configured, bounded Core verification and forward only 
   }
 });
 
-test("missing, malformed, ambiguous and oversize cookies do not call Core", async () => {
+test("missing, malformed and oversize cookies do not call Core", async () => {
   let calls = 0;
   for (const header of [null, "theme=dark", "repohive_session=bad",
-    cookie + "; " + cookie, cookie + "; sample=" + "x".repeat(8192)]) {
+    cookie + "; sample=" + "x".repeat(8192)]) {
     assert.equal(await verifyCoreWorkspaceSession(header, core, "entry", async () => {
       calls += 1;
       return Response.json(person);
     }), "anonymous");
   }
   assert.equal(calls, 0);
+});
+
+test("duplicate repohive_session cookies deduplicate identical values and prefer the valid session", async () => {
+  const staleCookie = "repohive_session=rs_" + "1".repeat(32) + "_" + "Y".repeat(43);
+  let dupCalls = 0;
+  assert.equal(await verifyCoreWorkspaceSession(cookie + "; " + cookie, core, "entry", async () => {
+    dupCalls += 1;
+    return Response.json(identity);
+  }), "verified");
+  assert.equal(dupCalls, 1);
+
+  const seen = [];
+  assert.equal(await verifyCoreWorkspaceSession(staleCookie + "; " + cookie, core, "entry", async (_url, init) => {
+    seen.push(init.headers.Cookie);
+    if (init.headers.Cookie === staleCookie) return new Response(null, { status: 401 });
+    return Response.json(identity);
+  }), "verified");
+  assert.deepEqual(seen, [staleCookie, cookie]);
 });
 
 test("Core distinguishes revocation, invalid identity and unavailable replies without retries", async () => {

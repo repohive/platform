@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import {
@@ -12,6 +11,7 @@ import {
 import { triggerHaptic } from "@/lib/mobile-bridge";
 import { useAuth } from "@/lib/auth";
 import { requireWorkspaceViewer, workspaceViewer } from "@/lib/repository-capacity";
+import { subscribeWorkspaceResume } from "@/lib/workspace-resume";
 
 function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
   return [
@@ -47,7 +47,6 @@ function deriveFallbackItems(status: SetupStatusDTO): SetupItemDTO[] {
 }
 
 export function useWorkspaceSetup(initial: SetupStatusDTO | null) {
-  const pathname = usePathname();
   const { session } = useAuth();
   const viewer = workspaceViewer(session);
   const scope = viewer?.key;
@@ -64,16 +63,20 @@ export function useWorkspaceSetup(initial: SetupStatusDTO | null) {
       if (current === revision) setLatest({ scope: ownerScope, status: result?.onboarding ?? null });
     }
     void load();
-    window.addEventListener(SETUP_UPDATED_EVENT, load);
-    window.addEventListener("focus", load);
-    window.addEventListener("storage", load);
+    const resume = subscribeWorkspaceResume(() => { void load(); });
+    const onForced = () => {
+      resume.markRefreshed();
+      void load();
+    };
+    window.addEventListener(SETUP_UPDATED_EVENT, onForced);
+    window.addEventListener("storage", onForced);
     return () => {
       revision += 1;
-      window.removeEventListener(SETUP_UPDATED_EVENT, load);
-      window.removeEventListener("focus", load);
-      window.removeEventListener("storage", load);
+      resume.unsubscribe();
+      window.removeEventListener(SETUP_UPDATED_EVENT, onForced);
+      window.removeEventListener("storage", onForced);
     };
-  }, [pathname, scope]);
+  }, [scope]);
 
   return scope ? (latest?.scope === scope ? latest.status : initial) : null;
 }

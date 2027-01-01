@@ -205,16 +205,37 @@ export async function fetchJson<T>(url: string, init?: RequestInit, token?: stri
 
 // --- Auth ---
 
+const AUTH_ME_CACHE_TTL_MS = 3_000;
+let authMeInFlight: Promise<AuthResponseDTO> | null = null;
+let authMeCached: { value: AuthResponseDTO; at: number } | null = null;
+
+const ENTITLEMENTS_CACHE_TTL_MS = 3_000;
+let entitlementsInFlight: Promise<EntitlementsResponseDTO> | null = null;
+let entitlementsCached: { value: EntitlementsResponseDTO; at: number } | null = null;
+
+export function invalidateAuthCache(): void {
+  authMeInFlight = null;
+  authMeCached = null;
+}
+
+export function invalidateEntitlementsCache(): void {
+  entitlementsInFlight = null;
+  entitlementsCached = null;
+}
+
 export async function authSignup(payload: {
   email: string;
   password: string;
   name: string;
   workspace_name?: string;
 }): Promise<AuthResponseDTO> {
+  invalidateAuthCache();
+  invalidateEntitlementsCache();
   const data = await requestJson<AuthResponseDTO>("/api/v1/auth/signup", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  authMeCached = { value: data, at: Date.now() };
   return data;
 }
 
@@ -222,14 +243,19 @@ export async function authLogin(payload: {
   email: string;
   password: string;
 }): Promise<AuthResponseDTO> {
+  invalidateAuthCache();
+  invalidateEntitlementsCache();
   const data = await requestJson<AuthResponseDTO>("/api/v1/auth/login", {
     method: "POST",
     body: JSON.stringify(payload),
   });
+  authMeCached = { value: data, at: Date.now() };
   return data;
 }
 
 export async function authLogout(): Promise<void> {
+  invalidateAuthCache();
+  invalidateEntitlementsCache();
   try {
     await requestJson("/api/v1/auth/logout", { method: "POST" });
   } finally {
@@ -237,7 +263,13 @@ export async function authLogout(): Promise<void> {
   }
 }
 
-export async function authMe(): Promise<AuthResponseDTO> {
+export async function resendVerificationEmail(): Promise<{ sent?: boolean; detail?: string }> {
+  return requestJson<{ sent?: boolean; detail?: string }>("/api/v1/auth/resend-verification", {
+    method: "POST",
+  });
+}
+
+async function fetchAuthMeUncached(): Promise<AuthResponseDTO> {
   const path = "/api/v1/auth/me";
   if (onAdminHost() && getStoredToken()) {
     // The shared cookie may have changed since an older client saved a bearer.
@@ -251,6 +283,27 @@ export async function authMe(): Promise<AuthResponseDTO> {
     }
   }
   return requestJson<AuthResponseDTO>(path);
+}
+
+export async function authMe(options?: { force?: boolean }): Promise<AuthResponseDTO> {
+  const force = options?.force === true;
+  const now = Date.now();
+  if (!force && authMeCached && now - authMeCached.at < AUTH_ME_CACHE_TTL_MS) {
+    return authMeCached.value;
+  }
+  if (!force && authMeInFlight) {
+    return authMeInFlight;
+  }
+  const req = fetchAuthMeUncached()
+    .then((res) => {
+      authMeCached = { value: res, at: Date.now() };
+      return res;
+    })
+    .finally(() => {
+      if (authMeInFlight === req) authMeInFlight = null;
+    });
+  authMeInFlight = req;
+  return req;
 }
 
 export function getGithubOAuthStartUrl(nextPath = "/dashboard"): string {
@@ -630,14 +683,32 @@ export interface ApprovalItemDTO {
   decision: "pending" | "approved" | "rejected";
 }
 
-export async function fetchEntitlements(): Promise<EntitlementsResponseDTO> {
-  return requestJson<EntitlementsResponseDTO>("/api/v1/entitlements");
+export async function fetchEntitlements(options?: { force?: boolean }): Promise<EntitlementsResponseDTO> {
+  const force = options?.force === true;
+  const now = Date.now();
+  if (!force && entitlementsCached && now - entitlementsCached.at < ENTITLEMENTS_CACHE_TTL_MS) {
+    return entitlementsCached.value;
+  }
+  if (!force && entitlementsInFlight) {
+    return entitlementsInFlight;
+  }
+  const req = requestJson<EntitlementsResponseDTO>("/api/v1/entitlements")
+    .then((res) => {
+      entitlementsCached = { value: res, at: Date.now() };
+      return res;
+    })
+    .finally(() => {
+      if (entitlementsInFlight === req) entitlementsInFlight = null;
+    });
+  entitlementsInFlight = req;
+  return req;
 }
 
 export async function toggleBetaFeature(
   featureKey: string,
   enabled: boolean
 ): Promise<ResolvedFeatureDTO> {
+  invalidateEntitlementsCache();
   return requestJson<ResolvedFeatureDTO>(
     `/api/v1/entitlements/beta/${encodeURIComponent(featureKey)}`,
     {
@@ -648,6 +719,8 @@ export async function toggleBetaFeature(
 }
 
 export async function devSwitchPlan(plan: PlanTier): Promise<EntitlementsResponseDTO> {
+  invalidateAuthCache();
+  invalidateEntitlementsCache();
   return requestJson<EntitlementsResponseDTO>("/api/v1/billing/dev-switch-plan", {
     method: "POST",
     body: JSON.stringify({ plan }),
@@ -907,6 +980,20 @@ export async function revokeTeamInvite(inviteId: string): Promise<void> {
   await requestJson<void>(`/api/v1/team/invites/${inviteId}`, {
     method: "DELETE",
   });
+}
+
+export interface TeamInvitePreviewDTO {
+  valid: boolean;
+  email?: string;
+  role?: string;
+  tenant_name?: string;
+  tenant_slug?: string;
+  expires_at?: string;
+  detail?: string;
+}
+
+export async function previewTeamInvite(token: string): Promise<TeamInvitePreviewDTO> {
+  return requestJson<TeamInvitePreviewDTO>(`/api/v1/team/invites/${encodeURIComponent(token)}`);
 }
 
 export async function acceptTeamInvite(
