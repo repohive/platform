@@ -1062,6 +1062,7 @@ export interface TestAlertResultDTO {
   provider: string;
   status: string;
   error?: string | null;
+  supports_tools?: boolean | null;
 }
 
 export async function fetchAlertChannels(): Promise<AlertChannelDTO[]> {
