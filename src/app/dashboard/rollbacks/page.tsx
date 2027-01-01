@@ -95,7 +95,7 @@ export default function RollbacksPage() {
         <p className="font-mono text-xs uppercase tracking-wider text-muted">
           Safety & Recovery
         </p>
-        <h1 className="font-display text-3xl text-ink mt-1">
+        <h1 className="font-display text-2xl sm:text-3xl text-ink mt-1">
           Rollback & Write-Gate Receipts
         </h1>
         <p className="text-sm text-muted mt-1">
@@ -123,7 +123,62 @@ export default function RollbacksPage() {
         title="1-Click PR Rollback & Automated Revert"
         description="Close open agent PRs and delete branches, open automated git revert PRs for merged agent changes, or restore prior .agents/policy.json snapshots in a single click."
       >
-        <div className="rh-card rh-overflow-hidden">
+        <div className="md:hidden space-y-3">
+          {loading ? (
+            <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">Loading recovery receipts...</div>
+          ) : receipts.length === 0 ? (
+            <div className="rounded-xl border border-line bg-surface p-6 text-center space-y-1.5">
+              <p className="text-sm font-medium text-ink">No bot changes recorded yet</p>
+              <p className="text-xs text-muted">
+                Every pull request or policy update a RepoHive bot makes leaves a receipt here so you can close, revert, or restore it in one click.
+              </p>
+            </div>
+          ) : (
+            receipts.map((r) => {
+              const actionLabel =
+                r.action_type === "pr_merged"
+                  ? "Revert Merged PR"
+                  : r.action_type === "policy_updated"
+                    ? "Restore Policy"
+                    : "Close PR & Delete Branch";
+              return (
+                <div key={r.id} className="rounded-xl border border-line bg-surface p-4 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-xs font-semibold text-ink break-all">
+                        {r.repo_full_name}{r.pr_number ? ` #${r.pr_number}` : ""}
+                      </div>
+                      <div className="text-xs text-muted mt-0.5">
+                        {r.action_type.replaceAll("_", " ")} · {new Date(r.created_at).toLocaleString()}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded font-mono text-[11px] border ${r.status === "rolled_back" ? "bg-stone border-line-strong text-muted" : "bg-ok/10 border-ok/30 text-ok"}`}>
+                      {r.status === "rolled_back" ? "ROLLED BACK" : "ACTIVE"}
+                    </span>
+                  </div>
+                  <div className="font-mono text-xs text-muted break-all">
+                    Branch: {r.branch_name ?? "main"} · head {(r.head_sha ?? "—").slice(0, 7)}
+                  </div>
+                  {r.status === "active" && (
+                    <Button
+                      variant="primary"
+                      className="w-full min-h-[44px] justify-center"
+                      type="button"
+                      onClick={() => {
+                        setConfirmReceipt(r);
+                        setReason("Operator-initiated 1-click rollback");
+                      }}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      {actionLabel}
+                    </Button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+        <div className="hidden md:block rh-card rh-overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-stone text-xs font-mono uppercase text-muted border-b border-line">
@@ -144,7 +199,7 @@ export default function RollbacksPage() {
                 ) : receipts.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-8 text-center text-muted">
-                      No write-gate receipts recorded yet.
+                      No bot changes recorded yet. Every pull request or policy update made by a RepoHive bot leaves a recovery receipt here so you can close, revert, or restore it in one click.
                     </td>
                   </tr>
                 ) : (

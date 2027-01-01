@@ -1,241 +1,211 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  RefreshCw,
-  Share2,
-  ShieldCheck,
-  Terminal,
-  XCircle,
-} from "lucide-react";
+import { useParams } from "next/navigation";
+import { AlertCircle, ArrowLeft, CheckCircle2, Clock, Coins, ExternalLink, Terminal } from "lucide-react";
 import { Shell, StatusBadge } from "@/components/Shell";
-import { useToastState } from "@/components/ToastScope";
-import { decideApproval, fetchRunDetail } from "@/lib/api";
-import { shareItem, triggerHaptic } from "@/lib/mobile-bridge";
+import { fetchRunDetail } from "@/lib/api";
 import type { AgentRun, RunStep } from "@/lib/demo-data";
-import { Button } from "@repohive/ui-components";
 
-export default function RunDetailPage() {
-  const params = useParams<{ id: string }>();
-  const runId = params.id;
-  const [run, setRun] = useState<AgentRun | null>(null);
-  const [steps, setSteps] = useState<RunStep[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
-  const [shareLabel, setShareLabel] = useState<string | null>(null);
-  const [, setNotice] = useToastState("success");
-  const [, setError] = useToastState("danger");
+type ExtendedRunDetail = AgentRun & {
+  steps: RunStep[];
+  cost_usd?: string | number | null;
+  trigger_type?: string | null;
+  trigger_event?: string | null;
+  error_class?: string | null;
+  error_message?: string | null;
+  pr_url?: string | null;
+  model?: string | null;
+};
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const res = await fetchRunDetail(runId);
-      setRun(res.data.run);
-      setSteps(res.data.steps);
-    } catch (err) {
-      setRun(null);
-      setSteps([]);
-      setLoadError(err instanceof Error ? err.message : "Failed to load run details.");
-    } finally {
-      setLoading(false);
-    }
-  }, [runId]);
+const TERMINAL_STATUSES = new Set(["DONE", "FAILED", "CANCELED"]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+function StepOutput({ kind, output }: { kind: string; output: Record<string, unknown> }) {
+  const json = JSON.stringify(output, null, 2);
+  const lineCount = json.split("\n").length;
+  const shouldCollapse = kind.toLowerCase().includes("policy") || lineCount > 18 || json.length > 900;
 
-  const verifyStep = steps.find((s) => s.kind === "run_verify_commands" || s.seq === 101);
-
-  async function handleDecision(decision: "approve" | "reject") {
-    if (!run) return;
-    setDeciding(decision);
-    setNotice(null);
-    setError(null);
-    try {
-      const updated = await decideApproval(run.id, decision, note.trim());
-      triggerHaptic("success");
-      setNote("");
-      setNotice(
-        decision === "approve"
-          ? "Approval recorded and signaled to the workflow. GitHub writes will resume shortly."
-          : "Run write gate rejected and workflow canceled."
-      );
-      setRun((prev) => (prev ? { ...prev, status: updated.status as AgentRun["status"] } : prev));
-      void load();
-    } catch (err) {
-      triggerHaptic("error");
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not submit decision. Confirm your signed-in GitHub account has maintainer access."
-      );
-    } finally {
-      setDeciding(null);
-    }
-  }
-
-  async function handleShare() {
-    if (!run) return;
-    const url =
-      typeof window !== "undefined"
-        ? window.location.href
-        : `https://platform.repohive.stashdev.com/dashboard/runs/${run.id}`;
-    const outcome = await shareItem({
-      title: `RepoHive ${run.agent} run`,
-      text: `RepoHive ${run.agent} run (${run.status}) — ${run.id.slice(0, 8)}`,
-      url,
-    });
-    if (outcome === "copied") {
-      setShareLabel("Link copied");
-    } else if (outcome === "native" || outcome === "web-share") {
-      setShareLabel("Shared");
-    }
-    setTimeout(() => setShareLabel(null), 2500);
+  if (shouldCollapse) {
+    return (
+      <details className="mt-2 rounded border border-panel-line bg-panel">
+        <summary className="cursor-pointer select-none px-3 py-2 text-xs font-mono text-panel-fg hover:text-white min-h-[40px] flex items-center">
+          {kind.toLowerCase().includes("policy")
+            ? `View policy snapshot (${lineCount} lines)`
+            : `View step output (${lineCount} lines)`}
+        </summary>
+        <pre className="text-xs text-panel-fg overflow-x-auto p-3 border-t border-panel-line max-h-96">
+          {json}
+        </pre>
+      </details>
+    );
   }
 
   return (
+    <pre className="mt-2 text-xs text-panel-fg overflow-x-auto bg-panel p-2.5 rounded">
+      {json}
+    </pre>
+  );
+}
+
+export default function RunDetailPage() {
+  const params = useParams<{ id: string }>();
+  const [run, setRun] = useState<ExtendedRunDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!params?.id) return;
+      setLoading(true);
+      setNotFound(false);
+      try {
+        const res = await fetchRunDetail(params.id);
+        if (!active) return;
+        setRun({ ...(res.data.run as AgentRun), steps: res.data.steps ?? [] } as ExtendedRunDetail);
+      } catch {
+        if (!active) return;
+        setRun(null);
+        setNotFound(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [params?.id]);
+
+  const verifyStep = run?.steps?.find((s) => s.kind === "verify");
+  const isFinished = run ? TERMINAL_STATUSES.has(run.status) : false;
+
+  return (
     <Shell>
-      <Link
-        href="/dashboard/runs"
-        className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink mb-4"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Agent Runs
-      </Link>
+      <div className="mb-4">
+        <Link
+          href="/dashboard/runs"
+          className="inline-flex items-center gap-1.5 min-h-[44px] text-sm text-muted hover:text-ink transition-colors"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Runs
+        </Link>
+      </div>
 
       {loading ? (
-        <div className="p-8 rounded-xl border border-line bg-surface text-sm text-muted">
+        <div className="rounded-xl border border-line bg-surface p-6 text-sm text-muted">
           Loading run details...
         </div>
-      ) : loadError || !run ? (
-        <div
-          role="alert"
-          className="p-6 rounded-xl border border-accent/40 bg-accent/10 flex flex-wrap items-center justify-between gap-4"
-        >
-          <div className="text-sm text-ink">
-            <strong>Could not load run details.</strong>{" "}
-            <span className="text-muted">{loadError ?? "Run not found."}</span>
-          </div>
-          <Button size="sm" variant="secondary" type="button" onClick={() => void load()}>
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry
-          </Button>
+      ) : notFound || !run ? (
+        <div className="rounded-xl border border-line bg-surface p-8 text-center space-y-3">
+          <h1 className="font-display text-2xl text-ink">Run not found</h1>
+          <p className="text-sm text-muted">
+            We couldn&apos;t find this run in your workspace. It may have been removed or belong to another workspace.
+          </p>
+          <Link href="/dashboard/runs" className="rh-button rh-button-primary min-h-[44px] inline-flex">
+            View all runs
+          </Link>
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="p-6 rounded-xl border border-line bg-surface flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="rh-display-flex-row rh-items-center rh-gap-12">
-                <h1 className="text-xl font-semibold font-mono">{run.id}</h1>
-                <StatusBadge status={run.status} />
+          <div className="rounded-xl border border-line bg-surface p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="font-display text-2xl sm:text-3xl text-ink capitalize">
+                    {run.agent} Run
+                  </h1>
+                  <StatusBadge status={run.status} />
+                </div>
+                <p className="font-mono text-xs text-muted mt-1 break-all">
+                  ID: {run.id} · Trigger: {run.trigger_type ?? run.trigger_event ?? "manual"}
+                  {run.model ? ` · Model: ${run.model}` : ""}
+                </p>
               </div>
-              <div className="text-sm text-muted mt-2 space-x-4">
-                <span>
-                  Agent: <strong className="text-ink font-mono">{run.agent}</strong>
-                </span>
-                <span>
-                  Workflow: <code className="text-muted">{run.workflow_id}</code>
-                </span>
-                <span>
-                  Base SHA: <code className="text-ink-soft">{run.base_sha.slice(0, 12)}</code>
-                </span>
-              </div>
-              <div className="text-xs text-muted mt-1">Trigger: {run.trigger}</div>
+              {run.pr_url && (
+                <a
+                  href={run.pr_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rh-button rh-button-secondary min-h-[44px]"
+                >
+                  Open Pull Request
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
             </div>
 
-            <div className="rh-display-flex-row rh-flex-wrap rh-items-center rh-gap-8">
-              <Button size="sm" type="button" onClick={() => void handleShare()}>
-                {shareLabel ? (
-                  <Check className="h-3.5 w-3.5 text-ok" />
-                ) : (
-                  <Share2 className="h-3.5 w-3.5" />
-                )}
-                {shareLabel ?? "Share Run"}
-              </Button>
-            </div>
-
-            {run.status === "VERIFYING" && (
-              <div className="w-full mt-2 p-4 rounded-lg border border-warn/30 bg-warn/10 space-y-3">
-                <div className="flex items-start gap-2 text-xs text-ink">
-                  <ShieldCheck className="h-4 w-4 text-warn shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-medium">Write Approval Gate</p>
-                    <p className="text-muted mt-0.5">
-                      Verified using your signed-in workspace session and GitHub maintainer permissions (no personal access token required).
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Optional review note..."
-                    className="rh-input rh-input-sm flex-1 min-w-[200px]"
-                  />
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    type="button"
-                    disabled={deciding !== null}
-                    onClick={() => void handleDecision("approve")}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {deciding === "approve" ? "Approving..." : "Approve Write"}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    type="button"
-                    disabled={deciding !== null}
-                    onClick={() => void handleDecision("reject")}
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    {deciding === "reject" ? "Rejecting..." : "Reject"}
-                  </Button>
-                </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-line text-xs">
+              <div className="flex items-center gap-2 text-muted">
+                <Clock className="h-4 w-4 shrink-0" />
+                <span>Started: {run.started_at ? new Date(run.started_at).toLocaleString() : "—"}</span>
               </div>
-            )}
+              <div className="flex items-center gap-2 text-muted">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>
+                  Finished: {run.finished_at ? new Date(run.finished_at).toLocaleString() : "In progress"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-muted">
+                <Coins className="h-4 w-4 shrink-0" />
+                <span>Estimated cost: ${Number(run.cost_usd ?? 0).toFixed(4)}</span>
+              </div>
+            </div>
           </div>
+
+          {/* Item 21 / Audit #1: Prominent failure reason banner */}
+          {run.status === "FAILED" && (
+            <div
+              role="alert"
+              className="rounded-xl border border-accent/40 bg-accent/10 p-4 sm:p-5 flex items-start gap-3"
+            >
+              <AlertCircle className="h-5 w-5 text-accent shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-sm font-semibold text-ink">
+                  Run failed{run.error_class ? ` (${run.error_class})` : ""}
+                </h2>
+                <p className="text-sm text-ink-soft break-words">
+                  {run.error_message ||
+                    (run.report && typeof (run.report as Record<string, unknown>).error === "string"
+                      ? String((run.report as Record<string, unknown>).error)
+                      : "This run ended with an error, but no detailed message was recorded. Check the execution steps and server logs below.")}
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="rh-card rh-card-padding-lg">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted mb-4">
-                Step Timeline
+                Execution Steps ({run.steps?.length ?? 0})
               </h2>
-              <ol className="space-y-3">
-                {steps.map((step) => (
-                  <li key={step.id} className="p-3.5 rounded-lg border border-line bg-paper">
-                    <div className="rh-display-flex-row rh-items-center rh-justify-between">
-                      <div className="rh-display-flex-row rh-items-center rh-gap-8">
-                        <CheckCircle2 className="h-4 w-4 text-ok" />
-                        <span className="font-mono text-xs font-medium">
-                          #{step.seq} {step.kind}
-                        </span>
+              {!run.steps || run.steps.length === 0 ? (
+                <p className="text-sm text-muted">No steps recorded for this run yet.</p>
+              ) : (
+                <ol className="space-y-3">
+                  {run.steps.map((step, idx) => (
+                    <li key={step.id ?? idx} className="rounded-lg border border-line bg-paper p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs px-2 py-0.5 rounded bg-stone text-ink">
+                            #{step.seq ?? idx + 1}
+                          </span>
+                          <span className="font-mono text-xs font-semibold text-ink">
+                            {step.kind}
+                          </span>
+                        </div>
+                        {step.cost_tokens > 0 && (
+                          <span className="text-xs font-mono text-muted">
+                            {step.cost_tokens.toLocaleString()} tokens
+                          </span>
+                        )}
                       </div>
-                      {step.cost_tokens > 0 && (
-                        <span className="text-xs text-muted">
-                          {step.cost_tokens.toLocaleString()} tokens
-                        </span>
+                      {step.output && (
+                        <StepOutput kind={step.kind} output={step.output as Record<string, unknown>} />
                       )}
-                    </div>
-                    {step.output && (
-                      <pre className="mt-2 text-xs text-panel-fg overflow-x-auto bg-panel p-2.5 rounded">
-                        {JSON.stringify(step.output, null, 2)}
-                      </pre>
-                    )}
-                  </li>
-                ))}
-              </ol>
+                    </li>
+                  ))}
+                </ol>
+              )}
             </div>
 
             <div className="space-y-6">
@@ -247,18 +217,22 @@ export default function RunDetailPage() {
                 <pre className="text-xs text-ok-bright bg-panel border border-panel-line rounded-lg p-4 overflow-x-auto whitespace-pre-wrap">
                   {verifyStep?.output
                     ? JSON.stringify(verifyStep.output, null, 2)
-                    : "No verify step output recorded yet."}
+                    : isFinished
+                      ? "No verification command output was recorded for this run."
+                      : "Verification output will appear once checks run."}
                 </pre>
               </div>
 
               <div className="rh-card rh-card-padding-lg">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-muted mb-3">
-                  Structured Pydantic Report &amp; Diff Summary
+                  Run Report &amp; Summary
                 </h2>
-                <pre className="text-xs text-panel-fg bg-panel border border-panel-line rounded-lg p-4 overflow-x-auto">
+                <pre className="text-xs text-panel-fg bg-panel border border-panel-line rounded-lg p-4 overflow-x-auto whitespace-pre-wrap">
                   {run.report
                     ? JSON.stringify(run.report, null, 2)
-                    : "Report will appear once the agent loop finishes."}
+                    : isFinished
+                      ? "No structured report was recorded for this run."
+                      : "Report will appear once the run finishes."}
                 </pre>
               </div>
             </div>

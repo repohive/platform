@@ -139,7 +139,7 @@ export default function LogsPage() {
           <p className="font-mono text-xs uppercase tracking-wider text-muted">
             Observability & Telemetry
           </p>
-          <h1 className="font-display text-3xl text-ink mt-1">
+          <h1 className="font-display text-2xl sm:text-3xl text-ink mt-1">
             Logs, Webhooks & Audit Trail
           </h1>
           <p className="text-sm text-muted mt-1">
@@ -163,7 +163,7 @@ export default function LogsPage() {
 
       {/* Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line">
-        <div className="flex gap-1 min-w-0 max-w-full overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5 min-w-0 max-w-full pb-2">
           {(
             [
               { id: "runs", label: "Run & Sandbox Logs", icon: ScrollText, count: logs.length },
@@ -176,7 +176,7 @@ export default function LogsPage() {
             return (
               <Button
                 variant={active ? "secondary" : "ghost"}
-                className="shrink-0 whitespace-nowrap"
+                className="shrink-0 whitespace-nowrap min-h-[44px]"
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
@@ -217,8 +217,12 @@ export default function LogsPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="md:col-span-2 relative">
-              <Search className="h-4 w-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <label htmlFor="logs-search-filter" className="sr-only">
+                Filter logs by repository, message, or step kind
+              </label>
+              <Search className="h-4 w-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
+                id="logs-search-filter"
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
