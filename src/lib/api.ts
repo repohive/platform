@@ -386,9 +386,18 @@ export async function testLlmSettings(payload: {
   });
 }
 
+export type ExtendedDeployBotsRequest = Omit<DeployBotsRequest, "stack_preset"> & {
+  stack_preset: "node-npm" | "node-pnpm" | "node-yarn" | "node-bun" | "python-uv" | "go" | "rust" | "custom";
+  base_image?: string | null;
+  setup_commands?: string[] | null;
+  network_allowlist?: string[] | null;
+  verify_setup?: string | null;
+  environment_json?: Record<string, unknown> | null;
+};
+
 export async function deployRepoBots(
   repoId: string,
-  payload: DeployBotsRequest
+  payload: ExtendedDeployBotsRequest
 ): Promise<DeployBotsResponse> {
   return requestJson<DeployBotsResponse>(`/api/v1/repos/${repoId}/deploy-bots`, {
     method: "POST",

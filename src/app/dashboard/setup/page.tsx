@@ -22,6 +22,11 @@ import {
 } from "lucide-react";
 import {
   createGithubManifest,
+  deleteLlmProviderKey,
+  detectRepoStack,
+  syncGithubInstallations,
+  type ProviderStatusDTO,
+  type StackDetectionDTO,
   deployRepoBots,
   fetchWorkspaceSettings,
   githubInstallUrl,
@@ -30,15 +35,18 @@ import {
   testLlmSettings,
   updateGithubSettings,
   updateLlmSettings,
-  type DeployBotsRequest,
+  type ExtendedDeployBotsRequest as DeployBotsRequest,
   type DeployBotsResponse,
   type WorkspaceSettingsDTO,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useEntitlements } from "@/components/FeatureGate";
+import { subscribeWorkspaceResume } from "@/lib/workspace-resume";
+import { notifyExternalFlowComplete, openExternalFlowTab, subscribeExternalFlowComplete } from "@/lib/external-flow";
 
 type SetupStep = "github" | "llm" | "repos";
 type AgentId = "triage" | "fix" | "review" | "rebase" | "bump_deps" | "plan" | "build";
-type StackPreset = "python-uv" | "node-pnpm" | "go" | "rust" | "custom";
+type StackPreset = "node-npm" | "node-pnpm" | "node-yarn" | "node-bun" | "python-uv" | "go" | "rust" | "custom";
 
 const ALL_AGENTS: Array<{ id: AgentId; label: string; desc: string }> = [
   { id: "triage", label: "Triage", desc: "Classify new issues and suggest labels" },
@@ -51,8 +59,11 @@ const ALL_AGENTS: Array<{ id: AgentId; label: string; desc: string }> = [
 ];
 
 const PRESETS: Array<{ id: StackPreset; label: string; cmds: string }> = [
-  { id: "python-uv", label: "Python / uv", cmds: "uv run ruff check ., uv run pytest -q" },
+  { id: "node-npm", label: "Node / npm", cmds: "npm test" },
   { id: "node-pnpm", label: "Node / pnpm", cmds: "pnpm lint, pnpm test" },
+  { id: "node-yarn", label: "Node / yarn", cmds: "yarn lint, yarn test" },
+  { id: "node-bun", label: "Node / bun", cmds: "bun test" },
+  { id: "python-uv", label: "Python / uv", cmds: "uv run ruff check ., uv run pytest -q" },
   { id: "go", label: "Go", cmds: "go vet ./..., go test ./..." },
   { id: "rust", label: "Rust", cmds: "cargo clippy --all-targets, cargo test" },
   { id: "custom", label: "Custom", cmds: "make test" },
@@ -102,6 +113,7 @@ function verifiedSetupPr(result: DeployBotsResponse, expectedName: string): stri
 function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   const params = useSearchParams();
   const requestedStep = params.get("step");
+  const { entitlements } = useEntitlements();
   const requestedRepo = params.get("repo");
   const [snapshot, setSnapshot] = useState<RepositoryWorkspace | null>(null);
   const status = snapshot?.status ?? null;
@@ -142,7 +154,16 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
   // Step 3: Repos & Guardrails
   const [selectedRepoId, setSelectedRepoId] = useState<string>("");
   const [enabledAgents, setEnabledAgents] = useState<AgentId[]>(["triage", "fix", "review", "rebase", "bump_deps"]);
-  const [stackPreset, setStackPreset] = useState<StackPreset>("python-uv");
+  const [stackPreset, setStackPreset] = useState<StackPreset>("node-npm");
+  const [detectingStack, setDetectingStack] = useState(false);
+  const [detectedStack, setDetectedStack] = useState<StackDetectionDTO | null>(null);
+  const [editedEnvJson, setEditedEnvJson] = useState<string | null>(null);
+  const [envJsonError, setEnvJsonError] = useState<string | null>(null);
+  const [llmTestResult, setLlmTestResult] = useState<{ ok: boolean; provider: string; message: string; at: string } | null>(null);
+  const [removingProvider, setRemovingProvider] = useState<string | null>(null);
+  const [waitingGithubInstall, setWaitingGithubInstall] = useState(false);
+  const [canCloseTabBanner, setCanCloseTabBanner] = useState(false);
+  const [syncingRepos, setSyncingRepos] = useState(false);
   const [verifyCommands, setVerifyCommands] = useState("uv run ruff check .\nuv run pytest -q");
   const [allowPaths, setAllowPaths] = useState("**");
   const [denyPaths, setDenyPaths] = useState(".github/workflows/**, .agents/**");
@@ -172,7 +193,13 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
     if (!next) setDeployed(null);
     setStatusLoadFailed(!next);
     setInventoryUnavailable(!next);
-    setSelectedRepoId((current) => next?.repos.some((repo) => repo.id === current) ? current : "");
+    setSelectedRepoId((current) => {
+      if (current && next?.repos.some((repo) => repo.id === current)) return current;
+      const requestedRepo = params.get("repo");
+      if (requestedRepo && next?.repos.some((repo) => repo.id === requestedRepo)) return requestedRepo;
+      const activated = next?.repos.find((repo) => repo.enabled);
+      return activated?.id ?? next?.repos[0]?.id ?? "";
+    });
     setConnectionLoading(false);
   }
 
@@ -340,6 +367,7 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
     try {
       await requireWorkspaceViewer(viewer);
       if (!alive.current) return;
+      setLlmTestResult(null);
       const res = await testLlmSettings({
         provider: testProvider,
         model: defaultModel,
@@ -355,7 +383,58 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
     }
   }
 
+
+  async function runDetectStack(repoId: string, silent = false) {
+    if (!repoId) return;
+    setDetectingStack(true);
+    try {
+      const det = await detectRepoStack(repoId);
+      setDetectedStack(det);
+      setStackPreset(det.stack);
+      if (det.verify_commands && det.verify_commands.length > 0) {
+        setVerifyCommands(det.verify_commands.join(", "));
+      }
+      if (!silent) {
+        setBanner(`Detected ${det.stack} stack for ${det.full_name}.`);
+      }
+    } catch {
+      if (!silent) {
+        setError("Could not auto-detect stack for this repository. Choose a preset manually.");
+      }
+    } finally {
+      setDetectingStack(false);
+    }
+  }
+
+  useEffect(() => {
+    if (step === "repos" && selectedRepoId) {
+      setDetectedStack(null);
+      setEditedEnvJson(null);
+      setEnvJsonError(null);
+      void runDetectStack(selectedRepoId, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRepoId, step]);
+
+  function isAgentEntitled(agentId: AgentId): { allowed: boolean; requiredPlan: string } {
+    const agentsMap = (entitlements as { agents?: Record<string, { allowed: boolean; required_plan?: string }> } | null)?.agents;
+    if (agentsMap && agentsMap[agentId]) {
+      return {
+        allowed: agentsMap[agentId].allowed,
+        requiredPlan: String(agentsMap[agentId].required_plan || "TEAM").toUpperCase(),
+      };
+    }
+    if (agentId === "plan" || agentId === "build") {
+      const feat = entitlements?.features?.["plan_and_build"];
+      if (feat) {
+        return { allowed: feat.allowed, requiredPlan: String(feat.required_plan || "TEAM").toUpperCase() };
+      }
+    }
+    return { allowed: true, requiredPlan: "FREE" };
+  }
+
   function toggleAgent(id: AgentId) {
+    if (!isAgentEntitled(id).allowed) return;
     setEnabledAgents((prev) =>
       prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id]
     );
@@ -573,6 +652,22 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         })}
       </div>
 
+      {canCloseTabBanner && (
+        <div role="status" className="rounded-xl border border-ok/40 bg-ok/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+          <span><strong>Done!</strong> Your GitHub App installation is connected. You can close this tab and return to your original RepoHive tab.</span>
+          <Button variant="secondary" size="sm" className="min-h-[44px]" type="button" onClick={() => window.close()}>
+            Close tab
+          </Button>
+        </div>
+      )}
+      {waitingGithubInstall && (
+        <div role="status" className="rounded-xl border border-line-strong bg-stone px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink">
+          <span>Waiting for GitHub App installation in the new tab. This page will refresh automatically once you finish.</span>
+          <Button variant="secondary" size="sm" className="min-h-[44px]" type="button" onClick={() => { setWaitingGithubInstall(false); void refreshAll(true); }}>
+            Check now
+          </Button>
+        </div>
+      )}
       {shownBanner && (
         <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-4 py-3 text-sm text-ok">
           {shownBanner}
@@ -608,7 +703,10 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   <h2 className="font-semibold text-base text-ink">Install RepoHive GitHub App</h2>
                   <p className="text-sm text-muted">Choose which repositories RepoHive can access on your GitHub account or organization.</p>
                   {installUrl ? (
-                    <a href={installUrl} className={BTN_PRIMARY}>Install GitHub App</a>
+                    <a href={installUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(e) => { if (installUrl && openExternalFlowTab(installUrl)) { e.preventDefault(); setWaitingGithubInstall(true); } }} className={BTN_PRIMARY}>Install GitHub App</a>
                   ) : (
                     <div className="space-y-2">
                       <Button variant="primary" className="min-h-11 whitespace-nowrap w-full sm:w-auto" type="button" disabled>Install GitHub App</Button>
@@ -778,13 +876,115 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone pb-4">
             <div>
-              <h2 className="font-semibold text-base text-ink">LLM Routing &amp; BYOK Keys</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-semibold text-base text-ink">LLM Routing &amp; BYOK Keys</h2>
+                {status?.llm_configured && (
+                  <span className="px-2 py-0.5 rounded-full bg-ok/10 border border-ok/30 font-mono text-[11px] text-ok">
+                    Connected
+                  </span>
+                )}
+              </div>
               <p className="text-sm text-muted">
                 Add your own OpenAI, Anthropic, or OpenRouter API key. Keys are encrypted at rest.
               </p>
             </div>
             <span className="font-mono text-[11px] uppercase px-2 py-1 rounded bg-stone text-muted">Bring Your Own Key</span>
           </div>
+
+          {/* Item 7: Per-provider BYOK status chips, remove key, small-model warning, inline test result */}
+          {(() => {
+            const providers = (settings as { providers?: ProviderStatusDTO[] } | null)?.providers;
+            const rows: ProviderStatusDTO[] = providers && providers.length > 0
+              ? providers
+              : [
+                  { provider: "openai", configured: Boolean(settings?.openai_configured), status: settings?.openai_configured ? "saved" : "not_set", key_hint: settings?.openai_key_hint },
+                  { provider: "anthropic", configured: Boolean(settings?.anthropic_configured), status: settings?.anthropic_configured ? "saved" : "not_set", key_hint: settings?.anthropic_key_hint },
+                  { provider: "openrouter", configured: Boolean(settings?.openrouter_configured), status: settings?.openrouter_configured ? "saved" : "not_set", key_hint: settings?.openrouter_key_hint },
+                ];
+            const modelWarn =
+              (settings as { default_model_warning?: string | null } | null)?.default_model_warning ||
+              (/mini|haiku|nano/i.test(defaultModel)
+                ? "Small models (like mini/haiku) may produce incomplete patches on complex fixes. Consider a stronger model for /fix and /build."
+                : null);
+            return (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {rows.map((p) => (
+                    <div key={p.provider} className="rounded-lg border border-line bg-paper p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold uppercase text-ink">{p.provider}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded font-mono text-[10px] border ${
+                            p.status === "verified"
+                              ? "bg-ok/10 border-ok/30 text-ok"
+                              : p.status === "failed"
+                                ? "bg-accent/10 border-accent/30 text-accent-deep"
+                                : p.configured
+                                  ? "bg-stone border-line text-ink"
+                                  : "bg-surface border-line text-muted"
+                          }`}
+                        >
+                          {p.status === "verified"
+                            ? "Verified"
+                            : p.status === "failed"
+                              ? "Failed"
+                              : p.configured
+                                ? `Saved ${p.key_hint || (p.last4 ? `••••${p.last4}` : "")}`
+                                : "Not set"}
+                        </span>
+                      </div>
+                      {p.verified_at && (
+                        <p className="text-[11px] text-muted">
+                          Verified {new Date(p.verified_at).toLocaleString()}
+                        </p>
+                      )}
+                      {p.last_error && (
+                        <p className="text-[11px] text-accent-deep break-words">{p.last_error}</p>
+                      )}
+                      {p.configured && (
+                        <button
+                          type="button"
+                          disabled={removingProvider === p.provider}
+                          onClick={async () => {
+                            setRemovingProvider(p.provider);
+                            try {
+                              await deleteLlmProviderKey(p.provider);
+                              setBanner(`Removed ${p.provider} API key.`);
+                              await refreshAll(true);
+                            } catch (err) {
+                              setError(err instanceof Error ? err.message : `Could not remove ${p.provider} key.`);
+                            } finally {
+                              setRemovingProvider(null);
+                            }
+                          }}
+                          className="text-[11px] text-accent hover:underline"
+                        >
+                          {removingProvider === p.provider ? "Removing..." : "Remove key"}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                {modelWarn && (
+                  <div role="status" className="rounded-lg border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-xs text-ink">
+                    <strong>Model tip:</strong> {modelWarn}
+                  </div>
+                )}
+                {llmTestResult && (
+                  <div
+                    role="status"
+                    className={`rounded-lg border px-3.5 py-2.5 text-xs ${
+                      llmTestResult.ok
+                        ? "border-ok/30 bg-ok/10 text-ink"
+                        : "border-accent/40 bg-accent/10 text-accent-deep"
+                    }`}
+                  >
+                    <strong className="uppercase font-mono">{llmTestResult.provider}</strong>: {llmTestResult.message} ({llmTestResult.at})
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -996,25 +1196,44 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             <div className="text-sm font-medium">Enable agents ({enabledAgents.length} selected)</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {ALL_AGENTS.map((a) => {
-                const checked = enabledAgents.includes(a.id);
+                const ent = isAgentEntitled(a.id);
+                const checked = ent.allowed && enabledAgents.includes(a.id);
                 return (
                   <label
                     key={a.id}
-                    className={`cursor-pointer rounded-lg border p-3 flex items-start gap-2.5 transition-colors ${
-                      checked
-                        ? "border-ink bg-paper"
-                        : "border-line bg-surface opacity-75"
+                    className={`rounded-lg border p-3 flex items-start gap-2.5 transition-colors ${
+                      !ent.allowed
+                        ? "border-line bg-stone/50 opacity-70 cursor-not-allowed"
+                        : checked
+                          ? "cursor-pointer border-ink bg-paper"
+                          : "cursor-pointer border-line bg-surface opacity-75"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
+                      disabled={!ent.allowed}
                       onChange={() => toggleAgent(a.id)}
                       className="rh-checkbox"
                     />
-                    <div>
-                      <div className="text-xs font-semibold text-ink">{a.label}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-ink">{a.label}</span>
+                        {!ent.allowed && (
+                          <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded bg-surface border border-line text-muted">
+                            {ent.requiredPlan}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[11px] text-muted leading-snug">{a.desc}</div>
+                      {!ent.allowed && (
+                        <Link
+                          href="/dashboard/billing"
+                          className="inline-block mt-1 text-[11px] font-medium text-accent hover:underline"
+                        >
+                          Upgrade to unlock →
+                        </Link>
+                      )}
                     </div>
                   </label>
                 );
@@ -1022,8 +1241,80 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-paper p-3">
+            <div className="text-xs text-muted">
+              Missing a repository? Update your GitHub App installation access or re-sync.
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {installations[0] && (
+                <a
+                  href={
+                    (installations[0] as { configure_url?: string | null }).configure_url ||
+                    `https://github.com/settings/installations/${installations[0].github_id}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rh-button rh-button-secondary rh-button-sm min-h-[44px]"
+                >
+                  Manage GitHub App repository access
+                </a>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px]"
+                type="button"
+                disabled={syncingRepos}
+                onClick={async () => {
+                  setSyncingRepos(true);
+                  try {
+                    await syncGithubInstallations();
+                    setBanner("Re-synced repositories from GitHub.");
+                    await refreshAll(true);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not re-sync repositories.");
+                  } finally {
+                    setSyncingRepos(false);
+                  }
+                }}
+              >
+                {syncingRepos ? "Syncing..." : "Re-sync repositories"}
+              </Button>
+            </div>
+          </div>
+
           <div className="space-y-2.5">
-            <div className="text-sm font-medium">Stack preset</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-medium">Stack preset</div>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px]"
+                type="button"
+                disabled={!selectedRepoId || detectingStack}
+                onClick={() => void runDetectStack(selectedRepoId, false)}
+              >
+                {detectingStack ? "Detecting stack..." : "Auto-detect stack"}
+              </Button>
+            </div>
+            {detectedStack && (
+              <div className="rounded-lg border border-ok/30 bg-ok/5 p-3 text-xs space-y-1.5">
+                <div className="font-medium text-ink">
+                  Detected <span className="font-mono">{detectedStack.stack}</span> · image{" "}
+                  <span className="font-mono">{detectedStack.base_image}</span>
+                  {detectedStack.setup_commands.length > 0
+                    ? ` · setup: ${detectedStack.setup_commands.join(" && ")}`
+                    : " · no setup commands needed"}
+                </div>
+                {detectedStack.reasons.length > 0 && (
+                  <ul className="list-disc pl-4 text-muted space-y-0.5">
+                    {detectedStack.reasons.map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             <div className="rh-display-flex-row rh-flex-wrap rh-gap-8">
               {PRESETS.map((p) => (
                 <Button
@@ -1155,9 +1446,45 @@ function GuidedSetup({ viewer }: { viewer: WorkspaceViewer }) {
                   </Button>
                 ))}
               </div>
-              <pre className="rounded-lg bg-panel text-panel-fg p-4 text-xs overflow-x-auto max-h-96 leading-relaxed">
-                <code>{preview.files[activeFileIdx]?.content}</code>
-              </pre>
+              {preview.files[activeFileIdx]?.path.endsWith("environment.json") ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted">
+                    <span>You can edit <code className="font-mono">.agents/environment.json</code> before deploying.</span>
+                    {editedEnvJson !== null && (
+                      <button
+                        type="button"
+                        onClick={() => { setEditedEnvJson(null); setEnvJsonError(null); }}
+                        className="text-accent hover:underline"
+                      >
+                        Reset to generated
+                      </button>
+                    )}
+                  </div>
+                  <textarea
+                    aria-label="Edit environment.json"
+                    rows={14}
+                    value={editedEnvJson ?? preview.files[activeFileIdx]?.content ?? ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setEditedEnvJson(val);
+                      try {
+                        JSON.parse(val);
+                        setEnvJsonError(null);
+                      } catch (err) {
+                        setEnvJsonError(err instanceof Error ? err.message : "Invalid JSON");
+                      }
+                    }}
+                    className="rh-input rh-width-full font-mono text-xs bg-panel text-panel-fg p-3 leading-relaxed"
+                  />
+                  {envJsonError && (
+                    <p role="alert" className="text-xs text-accent-deep">Invalid JSON: {envJsonError}</p>
+                  )}
+                </div>
+              ) : (
+                <pre className="rounded-lg bg-panel text-panel-fg p-4 text-xs overflow-x-auto max-h-96 leading-relaxed">
+                  <code>{preview.files[activeFileIdx]?.content}</code>
+                </pre>
+              )}
             </div>
           )}
 
